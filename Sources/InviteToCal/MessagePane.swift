@@ -56,8 +56,9 @@ struct MessageCard: View {
             .controlSize(.large)
             if model.pasted.isEmpty {
                 HStack(spacing: 6) {
-                    Text("Anywhere on your Mac, copy a message and press")
-                    Keycap("⌃⌥Space")
+                    Text("Anywhere on your Mac:")
+                    Keycap("⌘Space")
+                    Text("InviteToCal, then paste")
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)

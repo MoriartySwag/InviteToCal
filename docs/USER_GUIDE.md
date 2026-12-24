@@ -1,10 +1,10 @@
 # InviteToCal user guide
 
-## The quick way: the panel
+## The quick way: Spotlight and the paste box
 
 1. In WhatsApp, select the meeting message and copy it (⌘C).
-2. Press **⌃⌥Space** anywhere. (Or open InviteToCal from Spotlight, or choose **Add from Clipboard** in the menu bar.)
-3. The panel reads the clipboard straight away. Reading takes a few seconds and happens on your Mac.
+2. Press **⌘Space**, type **InviteToCal** (usually "inv" is enough), press **Return**. (Or choose **Paste a Message…** in the menu bar.)
+3. A small box appears. Press **⌘V**. The message is read as soon as it is pasted; if you type instead, press **Return** to read. Reading takes a few seconds and happens on your Mac.
 4. Check the fields. The panel starts on the date. **Tab** moves through date, start, end and location; date and time fields take typing or the arrow keys. Click the title to change it.
 5. Press **Return**.
 
@@ -16,7 +16,7 @@ What Return does depends on the message:
 | Several meetings | "1 of 3" in the top right | Adds this one, then **Return** again goes to the next |
 | Moves a meeting | The event it found ("Moves") and the new time | Updates that event |
 | Cancels a meeting | The event it found ("Deletes") | The first Return asks "Press again to delete"; the second deletes |
-| Not a meeting | A short note and the start of the text | Nothing to do; **Esc** closes |
+| Not a meeting | A short note and the start of the text | Nothing to do; **Paste Another** or **Esc** |
 
 Other keys in the panel:
 
@@ -33,7 +33,7 @@ If the found event is not the right one, press ⌘E and pick another in the main
 
 ## The main window
 
-Open it from the menu bar (**Open InviteToCal**) or with ⌘E in the panel. While it is open, InviteToCal also shows in the Dock.
+Open it from the menu bar (**Open InviteToCal**) or with ⌘E in the panel. If you are typing in the main window and open InviteToCal from Spotlight, the window stays. While it is open, InviteToCal also shows in the Dock.
 
 ### Left side
 
@@ -99,11 +99,11 @@ After any add, update or delete, **Undo** appears next to the result. (It has no
 
 | Item | What it does |
 |---|---|
-| Add from Clipboard (⌃⌥Space) | Opens the panel |
+| Paste a Message… | Opens the paste box |
 | Open InviteToCal | Opens the main window |
 | Undo: … | Undoes the last change |
 | Launch at Login | On or off |
-| Quit InviteToCal | Quits; the hotkey stops working until you open it again |
+| Quit InviteToCal | Quits. Opening it from Spotlight starts it again, straight into the paste box |
 
 ## Troubleshooting
 
@@ -113,7 +113,7 @@ After any add, update or delete, **Undo** appears next to the result. (It has no
 
 **"Calendar access is off"**: System Settings > Privacy & Security > Calendars > turn on InviteToCal. After a rebuild of the app, macOS may ask again.
 
-**The hotkey does nothing**: if another app already uses ⌃⌥Space, the menu bar menu says so. Free the shortcut in that app (or in System Settings > Keyboard > Keyboard Shortcuts > Input Sources), then quit and reopen InviteToCal.
+**Spotlight opens the main window instead of the paste box**: that happens once, on the very first run. After that, Spotlight always shows the paste box.
 
 **Launch at login asks for approval**: System Settings > General > Login Items > allow InviteToCal.
 

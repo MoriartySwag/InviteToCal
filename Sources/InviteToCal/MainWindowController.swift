@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The main window, managed in AppKit so the hotkey panel and menu bar can open it at any time.
+/// The main window, managed in AppKit so the paste panel and menu bar can open it at any time.
 /// While it is open the app shows in the Dock and app switcher; when it closes the app goes back to the menu bar.
 @MainActor
 final class MainWindowController: NSObject, NSWindowDelegate {

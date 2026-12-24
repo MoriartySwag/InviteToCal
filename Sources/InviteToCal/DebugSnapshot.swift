@@ -8,7 +8,7 @@ import InviteCore
 enum DebugSnapshot {
     static var output: String? { ProcessInfo.processInfo.environment["INVITETOCAL_SNAPSHOT"] }
 
-    /// INVITETOCAL_PANEL=1 snapshots the hotkey panel instead of the main window.
+    /// INVITETOCAL_PANEL=1 snapshots the panel instead of the main window; INVITETOCAL_PANEL=paste shows the empty paste box.
     static var panel: Bool { ProcessInfo.processInfo.environment["INVITETOCAL_PANEL"] != nil }
 
     @MainActor
@@ -28,7 +28,16 @@ enum DebugSnapshot {
         model.fakeEvents = fakeEvents()
         if panel {
             // Uses the sample text, not the real clipboard.
-            QuickPanelController.shared.show(text: text)
+            if ProcessInfo.processInfo.environment["INVITETOCAL_PANEL"] == "paste" {
+                QuickPanelController.shared.showPasteBox()
+                try? await Task.sleep(for: .seconds(0.8))
+                let target = QuickPanelController.shared.window
+                guard let view = target?.contentView?.superview, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(3) }
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
+                exit(0)
+            }
+            QuickPanelController.shared.read(text: text)
             while model.reading || model.drafts.isEmpty && model.status.hasPrefix("Reading") { try? await Task.sleep(for: .milliseconds(200)) }
             try? await Task.sleep(for: .seconds(0.5))
             while model.reading { try? await Task.sleep(for: .milliseconds(200)) }

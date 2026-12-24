@@ -26,7 +26,7 @@ Three Swift targets share one library:
 | Target | What it is |
 |---|---|
 | `InviteCore` | Everything that is not UI: reading, parsing, checks, matching, EventKit wrapper |
-| `InviteToCal` | The app: menu bar, hotkey panel, main window |
+| `InviteToCal` | The app: menu bar, paste panel, main window |
 | `reader-eval` | Runs `samples/*.txt` through the model and compares with `*.expected.json` |
 | `core-check` | Checks the pure logic without the model or calendar |
 
@@ -176,8 +176,10 @@ With exactly one meeting, a missed meeting link (Google Meet, Zoom, Teams, Webex
   - `FindEventPane` takes the sidebar's place while searching.
   - All colours are system colours, or come from `Palette` with separate light and dark values, so both appearances work.
 - **Panel** (`QuickPanel`, mockup D): a borderless floating `NSPanel` with a rounded material background. It hides when the app is deactivated, and its size follows the SwiftUI content (`sizingOptions = .preferredContentSize`). It shows a header, label/value rows, and a footer of key hints over the same `AppModel`, so ⌘E opens the window on the same drafts. Return triggers a hidden default button. For cancellations, the first Return arms the delete and the second does it, so no dialog is needed.
-- **Hotkey** (`HotKey`): Carbon `RegisterEventHotKey` for ⌃⌥Space with an application event handler. Unlike an event tap, this needs no Accessibility or Input Monitoring permission. If registration fails, the menu says so.
-- **Spotlight.** `applicationShouldHandleReopen` opens the panel, so launching the running app from Spotlight works as a shortcut. Real Spotlight actions need App Intents. Those require `appintentsmetadataprocessor` at build time, which ships only with Xcode.
+- **Spotlight** opens the paste box. Real Spotlight actions are App Intents, which need `appintentsmetadataprocessor` at build time to write the intents metadata. That tool ships only with Xcode (the Command Line Tools have only its build spec), so the app uses launching instead:
+  - `applicationShouldHandleReopen` (the app is already running) shows `QuickPanelController.showPasteBox()`;
+  - a cold launch does the same, unless the launch Apple event carries `keyAELaunchedAsLogInItem` (started at login: stay in the menu bar) or it is the first run (show the main window).
+- **Paste box** (`PasteBox` in `QuickPanel.swift`): a plain text field. A change of more than 15 characters at once counts as a paste and is read straight away; typed text is read on Return. There used to be a global hotkey (Carbon `RegisterEventHotKey`, ⌃⌥Space); it was removed at the user's request.
 - **Launch at login** (`LoginItem`): `SMAppService.mainApp`. It is registered on first run and toggled from the menu.
 
 ## On-device model notes

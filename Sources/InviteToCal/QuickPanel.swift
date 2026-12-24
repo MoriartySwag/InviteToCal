@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 import InviteCore
 
-/// Mockup D: a small floating panel, opened by ⌃⌥Space, the menu bar, or reopening the app from Spotlight.
+/// Mockup D: a small floating panel. Opening InviteToCal from Spotlight (or the menu bar) shows it with a
+/// paste box; pasting a message reads it straight away.
 @MainActor
 final class QuickPanelController: NSObject, NSWindowDelegate {
     static let shared = QuickPanelController()
@@ -10,8 +11,53 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
     private var panel: QuickPanel?
     let state = PanelState()
 
-    /// Shows the panel and reads the clipboard right away.
-    func show(text: String? = nil) {
+    /// Shows the panel with an empty paste box. ⌘V (or typing, then Return) reads the message.
+    func showPasteBox() {
+        makePanel()
+        let model = AppModel.shared
+        model.searchText = ""
+        model.editor = nil
+        model.pasted = ""
+        model.drafts = []
+        model.showingResult = false
+        model.status = ""
+        state.reset()
+        state.pasteText = ""
+        state.pasteMode = true
+        present()
+    }
+
+    /// Reads `text` in the panel. Used by the paste box and by debug snapshots.
+    func read(text: String) {
+        makePanel()
+        let model = AppModel.shared
+        state.reset()
+        state.pasteMode = false
+        model.searchText = ""
+        model.editor = nil
+        model.pasted = text
+        model.drafts = []
+        model.showingResult = false
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            model.status = "Nothing to read. Paste a meeting message."
+        } else {
+            Task { await model.read() }
+        }
+        present()
+    }
+
+    private func present() {
+        NSApp.activate()
+        if let p = panel, let screen = NSScreen.main {
+            // Upper third of the screen, like Spotlight.
+            let f = screen.visibleFrame
+            p.setFrameTopLeftPoint(NSPoint(x: f.midX - p.frame.width / 2, y: f.maxY - f.height * 0.22))
+        }
+        panel?.makeKeyAndOrderFront(nil)
+        state.focusTick += 1
+    }
+
+    private func makePanel() {
         if panel == nil {
             let host = NSHostingController(rootView: QuickPanelView(model: AppModel.shared, state: state))
             host.sizingOptions = [.preferredContentSize]
@@ -30,27 +76,6 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
             p.delegate = self
             panel = p
         }
-        let model = AppModel.shared
-        let clip = text ?? NSPasteboard.general.string(forType: .string) ?? ""
-        state.reset()
-        model.searchText = ""
-        model.editor = nil
-        model.pasted = clip
-        model.drafts = []
-        model.showingResult = false
-        if clip.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            model.status = "The clipboard has no text. Copy a meeting message first."
-        } else {
-            Task { await model.read() }
-        }
-        NSApp.activate()
-        if let p = panel, let screen = NSScreen.main {
-            // Upper third of the screen, like Spotlight.
-            let f = screen.visibleFrame
-            p.setFrameTopLeftPoint(NSPoint(x: f.midX - p.frame.width / 2, y: f.maxY - f.height * 0.22))
-        }
-        panel?.makeKeyAndOrderFront(nil)
-        state.focusTick += 1
     }
 
     func close() { panel?.orderOut(nil) }
@@ -78,6 +103,9 @@ final class PanelState: ObservableObject {
     /// Cancellations: the first Return arms the delete, the second does it.
     @Published var armedDelete = false
     @Published var focusTick = 0
+    /// True while the panel shows the empty paste box.
+    @Published var pasteMode = false
+    @Published var pasteText = ""
     var lastAction = Date.distantPast
     func reset() { armedDelete = false }
 }
@@ -88,14 +116,18 @@ struct QuickPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.reading {
-                message(icon: nil, "Reading the clipboard on this Mac…", busy: true)
+            if state.pasteMode {
+                PasteBox(state: state)
+            } else if model.reading {
+                message(icon: nil, "Reading on this Mac…", busy: true)
             } else if let d = model.draft {
                 PanelDraft(model: model, draft: d, state: state).id(d.id)
             } else {
-                message(icon: "doc.on.clipboard", model.status.isEmpty ? "No meeting found in the clipboard." : model.status)
+                message(icon: "text.bubble", model.status.isEmpty ? "No meeting found in this message." : model.status)
                 Divider()
                 HStack(spacing: 6) {
+                    Button("Paste Another") { QuickPanelController.shared.showPasteBox() }.buttonStyle(.link)
+                    Spacer()
                     Keycap("⌘E"); Text("open window")
                     Spacer()
                     Keycap("esc"); Text("close")
@@ -182,7 +214,7 @@ private struct PanelDraft: View {
 
     private var source: String {
         switch draft.kind {
-        case .new: return "— from clipboard"
+        case .new: return "— new"
         case .reschedule: return "— moved"
         case .cancel: return "— cancelled"
         }
@@ -372,5 +404,62 @@ private struct PanelDraft: View {
                 state.armedDelete = true
             }
         }
+    }
+}
+
+/// The first thing the panel shows: a box to paste the message into.
+private struct PasteBox: View {
+    @ObservedObject var state: PanelState
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .topLeading) {
+                if state.pasteText.isEmpty {
+                    Text("Paste a meeting message")
+                        .font(.system(size: 17))
+                        .foregroundStyle(.tertiary)
+                        .allowsHitTesting(false)
+                }
+                TextField("", text: $state.pasteText, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: state.pasteText.isEmpty ? 17 : 13))
+                    .lineLimit(1...8)
+                    .focused($focused)
+                    .onSubmit(read)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(minHeight: 54, alignment: .topLeading)
+            Divider()
+            HStack(spacing: 6) {
+                Keycap("⌘V"); Text("paste")
+                Spacer()
+                Keycap("↩"); Text("read")
+                Spacer()
+                Keycap("esc"); Text("close")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 16)
+            .frame(height: 38)
+        }
+        .onAppear { focused = true }
+        .onChange(of: state.focusTick) { _, _ in focused = true }
+        .onChange(of: state.pasteText) { old, new in
+            // A paste puts in a whole message at once: read it without waiting for Return.
+            if new.count - old.count > 15 { read() }
+        }
+        .background {
+            Button("") { read() }.keyboardShortcut(.defaultAction).opacity(0)
+        }
+    }
+
+    private func read() {
+        guard Date().timeIntervalSince(state.lastAction) > 0.35 else { return }
+        let text = state.pasteText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        state.lastAction = Date()
+        QuickPanelController.shared.read(text: text)
     }
 }

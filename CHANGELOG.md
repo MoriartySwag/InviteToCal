@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2 (2026-12-24)
+
+- Removed the ⌃⌥Space global hotkey.
+- Opening InviteToCal from Spotlight (⌘Space, "InviteToCal", Return) shows a paste box; ⌘V reads the message straight away. Works whether or not the app is already running. Launches at login stay silent.
+- Menu bar: **Add from Clipboard** is now **Paste a Message…**.
+- After a message with no meeting, **Paste Another** returns to the paste box.
+
 ## 2.1 (2026-12-24)
 
 - Redesigned the main window to match the agreed mockup C:

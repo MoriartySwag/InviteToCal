@@ -1,6 +1,6 @@
 # InviteToCal
 
-A small macOS menu bar app. Copy a work meeting message from WhatsApp, press **⌃⌥Space**, check what it found, press **Return**. The meeting is in your calendar.
+A small macOS menu bar app. Copy a work meeting message from WhatsApp, press **⌘Space**, type **InviteToCal**, press **Return**, paste with **⌘V**, check what it found, press **Return**. The meeting is in your calendar.
 
 It also handles messages that move or cancel a meeting: it finds the event you already have, shows the old and new time, and updates or deletes it when you say so.
 
@@ -33,9 +33,8 @@ After that, the app lives in the menu bar. See [docs/USER_GUIDE.md](docs/USER_GU
 
 | How | What happens |
 |---|---|
-| ⌃⌥Space anywhere | Small panel reads the clipboard at once |
-| ⌘Space, type "InviteToCal", Return | Same panel (opening the running app again) |
-| Menu bar icon > Add from Clipboard | Same panel |
+| ⌘Space, type "InviteToCal", Return | Small panel with a paste box; ⌘V reads the message at once |
+| Menu bar icon > Paste a Message… | Same panel |
 | Menu bar icon > Open InviteToCal, or ⌘E in the panel | Main window: highlighted message, all fields, day view, Find Event |
 
 ## Tests
@@ -90,4 +89,5 @@ Events the app added stay in your calendar. To find them, search Calendar for "A
 - The panel and the main window share one message. Opening the panel replaces what is in the window.
 - The app is signed ad hoc. After a rebuild, macOS may ask for calendar access again.
 - The login item points at `build/InviteToCal.app`. If you move the app, turn Launch at Login off and on again.
-- A Spotlight keyword or action would need App Intents, whose build step comes only with Xcode. Opening the app from Spotlight brings up the panel instead.
+- Spotlight opens the app, and the app shows the paste box. A real Spotlight action (typing the message into Spotlight itself) needs App Intents, whose build step (`appintentsmetadataprocessor`) ships only with Xcode.
+- Opening the app at login shows nothing (it checks the launch event); every other launch shows the paste box.
