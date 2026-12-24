@@ -15,6 +15,11 @@ enum DebugSnapshot {
     static func run(_ model: AppModel) async {
         guard let out = output, let sample = ProcessInfo.processInfo.environment["INVITETOCAL_SAMPLE"],
               let text = try? String(contentsOfFile: sample, encoding: .utf8) else { exit(2) }
+        switch ProcessInfo.processInfo.environment["INVITETOCAL_APPEARANCE"] {
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        default: break
+        }
         model.accessAsked = true
         model.hasAccess = false
         model.calendars = [CalendarInfo(id: "work", title: "Work", color: RGB(r: 0.2, g: 0.5, b: 0.9), source: "iCloud"),
@@ -32,6 +37,8 @@ enum DebugSnapshot {
             model.pasted = text
             await model.read()
         }
+        if ProcessInfo.processInfo.environment["INVITETOCAL_EDIT"] != nil { model.draft?.editing = true }
+        if ProcessInfo.processInfo.environment["INVITETOCAL_EMPTY"] != nil { model.clear() }
         if let find = ProcessInfo.processInfo.environment["INVITETOCAL_FIND"] {
             model.searchResults = model.fakeEvents!.filter { $0.title.lowercased().contains(find.lowercased()) }
             model.searchText = find

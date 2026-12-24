@@ -65,7 +65,8 @@ Sources/reader-eval/       sample runner
 Sources/core-check/        logic checks
 samples/                   16 messages with .expected.json files
 docs/                      user guide, architecture, testing
-Resources/Info.plist       bundle settings
+Resources/                 Info.plist and AppIcon.icns
+scripts/make-icon.swift    draws the app icon
 build-app.sh               builds build/InviteToCal.app with an ad-hoc signature
 ```
 

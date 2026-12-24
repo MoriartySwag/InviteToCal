@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1 (2026-12-24)
+
+- Redesigned the main window to match the agreed mockup C:
+  - the message in a card with highlights;
+  - a short Title / When / Where summary, with **Edit** for all fields;
+  - **Add to Calendar** as the main button;
+  - a quieter day sidebar where clashes are marked on the clashing event.
+- Fixed: the Read Message and Clear buttons were hidden under the status bar. The split views that ignored the bottom inset are gone.
+- Redesigned the panel to match mockup D:
+  - borderless, with the title as a header and label/value rows;
+  - a footer of key hints (⇥ next field, ⌘E edit, ↩ add);
+  - focus starts on the date;
+  - cancellations take a second Return instead of a dialog.
+- Light and dark mode both checked; all colours adapt.
+- New app icon (`scripts/make-icon.swift`).
+
 ## 2.0 (2026-12-24)
 
 ### Reader

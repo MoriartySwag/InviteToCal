@@ -99,7 +99,9 @@ INVITETOCAL_SNAPSHOT=/tmp/panel.png INVITETOCAL_PANEL=1 INVITETOCAL_SAMPLE=sampl
 INVITETOCAL_SNAPSHOT=/tmp/find.png INVITETOCAL_FIND=privacy INVITETOCAL_SAMPLE=samples/09-cancel.txt .build/debug/InviteToCal
 ```
 
-These read the sample with the real model against made-up events (in `DebugSnapshot.swift`), render the window to a PNG and quit. They need no calendar access and don't touch the clipboard. A window appears briefly. Use them to check layout: highlights, the day view, clashes, the panel. In snapshot mode, Add is disabled and "Allow calendar access" shows, because there is no calendar.
+Add `INVITETOCAL_APPEARANCE=light` or `=dark` to check both appearances, `INVITETOCAL_EDIT=1` for edit mode, or `INVITETOCAL_EMPTY=1` for the empty window.
+
+These read the sample with the real model against made-up events (in `DebugSnapshot.swift`), render the window to a PNG and quit. They need no calendar access and don't touch the clipboard. A window appears briefly. Use them to check layout: highlights, the day view, clashes, the panel. In snapshot mode, Add is disabled because there is no calendar, and the window is inactive, so blue buttons draw grey.
 
 ## 4. Manual checklist (real calendar)
 
@@ -109,7 +111,7 @@ The EventKit calls (add, update, delete, undo, search) are not run automatically
 2. Paste a reschedule naming that event (edit sample 07's title and date to match). The event appears first under **Event to move**, with "added by InviteToCal". **Update Event**: Calendar shows the new time. **Undo**: the old time is back.
 3. Paste a cancellation for it. **Delete Event…** asks for confirmation, and the event is gone. **Undo**: it is back.
 4. **Find Event**: search part of the title, change the end time, then **Update Event**. **Delete…** works there too.
-5. Panel: copy sample 02, press ⌃⌥Space. Tab moves through the fields; Return adds; **Undo** undoes; ⌘E opens the window with the same meeting; Esc closes.
+5. Panel: copy sample 02, press ⌃⌥Space. Focus starts on the date; Tab moves through the fields; Return adds; **Undo** undoes; ⌘E opens the window with the same meeting; Esc closes.
 6. Quit, then open the app from Spotlight: the panel opens.
 7. Menu bar: Launch at Login toggles. Check System Settings > General > Login Items.
 

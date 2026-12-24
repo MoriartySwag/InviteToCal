@@ -12,7 +12,7 @@ struct Proposal: Equatable {
     var existing: EventSnapshot?
 }
 
-/// Right side of the main window: one day, existing events in grey, the meeting dashed.
+/// The right side of the main window: one day, existing events in grey, the meeting dashed.
 struct DayView: View {
     @ObservedObject var model: AppModel
 
@@ -31,9 +31,7 @@ private struct DraftDay: View {
     @ObservedObject var model: AppModel
     @ObservedObject var draft: MeetingDraft
 
-    var body: some View {
-        DayCanvas(model: model, proposal: proposal)
-    }
+    var body: some View { DayCanvas(model: model, proposal: proposal) }
 
     private var proposal: Proposal {
         switch draft.kind {
@@ -49,7 +47,7 @@ private struct DraftDay: View {
     }
 }
 
-private struct EditorDay: View {
+struct EditorDay: View {
     @ObservedObject var model: AppModel
     @ObservedObject var editor: EventEditor
 
@@ -63,97 +61,109 @@ struct DayCanvas: View {
     @ObservedObject var model: AppModel
     let proposal: Proposal?
 
-    private let hourHeight: CGFloat = 44
-    private let gutter: CGFloat = 48
+    private let hourHeight: CGFloat = 52
+    private let gutter: CGFloat = 44
     private let cal = Calendar.current
 
     var body: some View {
         let day = model.shownDay
-        let all = model.events(on: day)
         let _ = model.calendarVersion
+        let all = model.events(on: day)
         let timed = all.filter { !$0.isAllDay && $0.id != proposal?.existing?.id }
         let allDay = all.filter(\.isAllDay)
         let clashes = clashList(timed)
 
-        VStack(spacing: 0) {
-            header(day)
+        VStack(alignment: .leading, spacing: 0) {
+            header(day, clashes: clashes)
             if !allDay.isEmpty {
                 HStack(spacing: 6) {
-                    Text("All day").font(.caption).foregroundStyle(.secondary).frame(width: gutter - 8, alignment: .trailing)
                     ForEach(allDay) { e in
                         Text(e.title).font(.caption).lineLimit(1)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(Color.gray.opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(Palette.existing, in: RoundedRectangle(cornerRadius: 5))
                     }
-                    Spacer()
                 }
-                .padding(.vertical, 4)
+                .padding(.horizontal, 16).padding(.bottom, 8)
             }
-            clashBar(clashes)
-            Divider()
+            Divider().padding(.horizontal, 16)
             ScrollViewReader { proxy in
                 ScrollView {
                     ZStack(alignment: .topLeading) {
+                        // Scroll targets sit a little above each hour line, so its label is not cut off.
+                        VStack(spacing: 0) {
+                            ForEach(0..<24, id: \.self) { h in Color.clear.frame(height: hourHeight).id(h) }
+                        }
+                        .padding(.top, -16)
                         grid
                         GeometryReader { geo in
-                            let width = geo.size.width - gutter - 8
-                            existingBlocks(timed, day: day, width: width)
+                            let width = geo.size.width - gutter - 4
+                            let placed = placement(timed, day: day)
+                            existingBlocks(timed, day: day, width: width, placed: placed, clashIDs: Set(clashes.map(\.id)))
                             if let p = proposal {
-                                let placed = placement(timed, day: day)
-                                proposalBlocks(p, day: day, width: width, clashes: !clashes.isEmpty,
+                                proposalBlocks(p, day: day, width: width,
                                                placed: placed[Self.proposalID], oldPlaced: placed[Self.oldID])
                             }
                         }
                         .frame(height: hourHeight * 24)
                     }
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 16)
                 }
+                .scrollIndicators(.never)
                 .onAppear { scroll(proxy) }
-                .onChange(of: scrollTarget) { _, _ in scroll(proxy) }
+                .onChange(of: scrollTarget) { _, _ in withAnimation(.easeInOut(duration: 0.2)) { scroll(proxy) } }
             }
         }
-        .background(Color(nsColor: .textBackgroundColor))
     }
 
     // MARK: Header
 
-    private func header(_ day: Date) -> some View {
-        HStack(spacing: 8) {
-            Button { shift(-1) } label: { Image(systemName: "chevron.left") }
-                .buttonStyle(.borderless).help("Previous day")
-            Button { shift(1) } label: { Image(systemName: "chevron.right") }
-                .buttonStyle(.borderless).help("Next day")
-            Text(Fmt.day(day)).font(.headline)
-            Spacer()
-            if let s = proposal?.start, !cal.isDate(s, inSameDayAs: day) {
-                Button("Go to Meeting") { model.shownDay = cal.startOfDay(for: s) }
+    private func header(_ day: Date, clashes: [EventSnapshot]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 2) {
+                Text(day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                    .font(.headline)
+                if !cal.isDate(day, equalTo: .now, toGranularity: .year) {
+                    Text(day.formatted(.dateTime.year())).font(.headline).foregroundStyle(.secondary).padding(.leading, 4)
+                }
+                Spacer()
+                Group {
+                    Button { shift(-1) } label: { Image(systemName: "chevron.left") }.help("Previous day")
+                    Button("Today") { model.shownDay = cal.startOfDay(for: .now) }
+                    Button { shift(1) } label: { Image(systemName: "chevron.right") }.help("Next day")
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
             }
-            if let e = proposal?.existing, !cal.isDate(e.start, inSameDayAs: day) {
-                Button(proposal?.style == .move ? "Go to Old Time" : "Go to Event") { model.shownDay = cal.startOfDay(for: e.start) }
+            if let jump = jumpButton { jump }
+            if !clashes.isEmpty {
+                Text("Clashes with " + clashes.map(\.title).joined(separator: ", "))
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .lineLimit(2)
             }
-            Button("Today") { model.shownDay = cal.startOfDay(for: .now) }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
+    }
+
+    private var jumpButton: AnyView? {
+        let day = model.shownDay
+        if let s = proposal?.start, !cal.isDate(s, inSameDayAs: day) {
+            return AnyView(Button("Show \(Fmt.dayShort(s))") { model.shownDay = cal.startOfDay(for: s) }
+                .buttonStyle(.link).font(.caption))
+        }
+        if let e = proposal?.existing, !cal.isDate(e.start, inSameDayAs: day) {
+            let label = proposal?.style == .move ? "Show old time, \(Fmt.dayShort(e.start))" : "Show \(Fmt.dayShort(e.start))"
+            return AnyView(Button(label) { model.shownDay = cal.startOfDay(for: e.start) }
+                .buttonStyle(.link).font(.caption))
+        }
+        return nil
     }
 
     private func shift(_ days: Int) {
         model.shownDay = cal.date(byAdding: .day, value: days, to: model.shownDay) ?? model.shownDay
-    }
-
-    @ViewBuilder
-    private func clashBar(_ clashes: [EventSnapshot]) -> some View {
-        if !clashes.isEmpty {
-            HStack(spacing: 6) {
-                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
-                Text("Clashes with " + clashes.map { "\($0.title) (\(Fmt.time($0.start))–\(Fmt.time($0.end)))" }.joined(separator: ", "))
-                    .lineLimit(2)
-                Spacer()
-            }
-            .font(.callout)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-        }
     }
 
     private func clashList(_ timed: [EventSnapshot]) -> [EventSnapshot] {
@@ -166,23 +176,24 @@ struct DayCanvas: View {
     private var grid: some View {
         VStack(spacing: 0) {
             ForEach(0..<24, id: \.self) { h in
-                HStack(alignment: .top, spacing: 4) {
+                HStack(alignment: .top, spacing: 6) {
                     Text(hourLabel(h))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .frame(width: gutter - 8, alignment: .trailing)
+                        .font(.system(size: 10))
+                        .monospacedDigit()
+                        .foregroundStyle(.tertiary)
+                        .frame(width: gutter - 6, alignment: .leading)
                         .offset(y: -6)
-                    VStack { Divider() }
+                    Rectangle().fill(Palette.line.opacity(0.6)).frame(height: 0.5)
                 }
                 .frame(height: hourHeight, alignment: .top)
-                .id(h)
+
             }
         }
     }
 
     private func hourLabel(_ h: Int) -> String {
         guard h > 0, let d = cal.date(bySettingHour: h, minute: 0, second: 0, of: model.shownDay) else { return "" }
-        return d.formatted(.dateTime.hour())
+        return d.formatted(.dateTime.hour(.defaultDigits(amPM: .abbreviated)))
     }
 
     private var scrollTarget: String {
@@ -200,21 +211,20 @@ struct DayCanvas: View {
         proxy.scrollTo(max(0, hour - 1), anchor: .top)
     }
 
-    // MARK: Blocks
+    // MARK: Layout
 
     private func y(_ d: Date, day: Date) -> CGFloat {
-        let minutes = d.timeIntervalSince(day) / 60
-        return CGFloat(min(max(minutes, 0), 24 * 60)) * hourHeight / 60
+        CGFloat(min(max(d.timeIntervalSince(day) / 60, 0), 24 * 60)) * hourHeight / 60
     }
 
     private func frame(_ s: Date, _ e: Date, day: Date) -> (y: CGFloat, h: CGFloat) {
         let top = y(s, day: day)
-        return (top, max(y(e, day: day) - top, 16))
+        return (top, max(y(e, day: day) - top, 18))
     }
 
     struct Placed { var col: Int; var cols: Int }
 
-    /// Side-by-side columns for overlapping items (existing events and the proposed slot).
+    /// Side-by-side columns for overlapping items (existing events, the proposed slot and the old slot).
     private func layout(_ items: [(id: String, start: Date, end: Date)]) -> [String: Placed] {
         var out: [String: Placed] = [:]
         var group: [(String, Date, Int)] = []
@@ -254,60 +264,74 @@ struct DayCanvas: View {
         return layout(items)
     }
 
-    private func existingBlocks(_ events: [EventSnapshot], day: Date, width: CGFloat) -> some View {
-        let placed = placement(events, day: day)
-        return ForEach(events) { e in
+    // MARK: Blocks
+
+    private func existingBlocks(_ events: [EventSnapshot], day: Date, width: CGFloat, placed: [String: Placed], clashIDs: Set<String>) -> some View {
+        ForEach(events) { e in
             let p = placed[e.id] ?? Placed(col: 0, cols: 1)
-            let col = p.col
             let f = frame(e.start, e.end, day: day)
             let w = width / CGFloat(p.cols)
-            block(title: e.title, time: "\(Fmt.time(e.start))–\(Fmt.time(e.end))", height: f.h)
-                .frame(width: max(w - 2, 10), height: f.h, alignment: .topLeading)
-                .background(Color.gray.opacity(0.2), in: RoundedRectangle(cornerRadius: 4))
+            let clash = clashIDs.contains(e.id)
+            block(title: e.title, detail: clash ? "\(Fmt.times(e.start, e.end)) · clash" : Fmt.times(e.start, e.end),
+                  height: f.h, titleColor: .primary.opacity(0.75))
+                .frame(width: max(w - 3, 10), height: f.h, alignment: .topLeading)
+                .background(Palette.existing, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                 .overlay(alignment: .leading) {
-                    Rectangle().fill(Color.gray.opacity(0.55)).frame(width: 3)
-                        .clipShape(RoundedRectangle(cornerRadius: 1.5))
+                    UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5)
+                        .fill(clash ? Color.orange : Palette.existingBar).frame(width: 3)
                 }
-                .offset(x: gutter + CGFloat(col) * w, y: f.y)
+                .offset(x: gutter + CGFloat(p.col) * w, y: f.y)
                 .help("\(e.title)\n\(Fmt.slot(e.start, e.end)) · \(e.calendarTitle)")
         }
     }
 
     @ViewBuilder
-    private func proposalBlocks(_ p: Proposal, day: Date, width: CGFloat, clashes: Bool, placed: Placed?, oldPlaced: Placed?) -> some View {
+    private func proposalBlocks(_ p: Proposal, day: Date, width: CGFloat, placed: Placed?, oldPlaced: Placed?) -> some View {
         if let old = oldShown(day: day) {
             let f = frame(old.start, old.end, day: day)
             let op = oldPlaced ?? Placed(col: 0, cols: 1)
             let ow = width / CGFloat(op.cols)
-            let label = p.style == .delete ? "To be deleted" : (p.style == .move ? "Old time" : "Before")
-            block(title: old.title, time: "\(label) · \(Fmt.time(old.start))–\(Fmt.time(old.end))", height: f.h, strike: p.style == .delete)
-                .frame(width: max(ow - 2, 10), height: f.h, alignment: .topLeading)
-                .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(p.style == .delete ? Color.red.opacity(0.7) : Color.gray.opacity(0.5),
-                                                                  style: StrokeStyle(lineWidth: 1, dash: p.style == .delete ? [4, 3] : [])))
-                .opacity(0.55)
+            let deleting = p.style == .delete
+            block(title: old.title,
+                  detail: (deleting ? "Will be deleted" : "Was \(Fmt.times(old.start, old.end))"),
+                  height: f.h, titleColor: .secondary, strike: deleting)
+                .frame(width: max(ow - 3, 10), height: f.h, alignment: .topLeading)
+                .background(Palette.existing.opacity(0.5), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .strokeBorder(deleting ? Color.red.opacity(0.6) : Palette.existingBar.opacity(0.7),
+                                  style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
                 .offset(x: gutter + CGFloat(op.col) * ow, y: f.y)
         }
         if p.style != .delete, let s = p.start, let e = p.end, cal.isDate(s, inSameDayAs: day) {
             let f = frame(s, e, day: day)
-            let tint = clashes ? Color.orange : Color.accentColor
             let pl = placed ?? Placed(col: 0, cols: 1)
             let w = width / CGFloat(pl.cols)
-            block(title: p.title.isEmpty ? "New meeting" : p.title,
-                  time: "\(Fmt.time(s))–\(Fmt.time(e))" + (clashes ? " · clash" : ""), height: f.h)
-                .frame(width: max(w - 2, 10), height: f.h, alignment: .topLeading)
-                .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 4))
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(tint, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
+            block(title: p.title.isEmpty ? "New meeting" : p.title, detail: Fmt.times(s, e), height: f.h,
+                  titleColor: .accentColor, detailColor: .accentColor)
+                .frame(width: max(w - 3, 10), height: f.h, alignment: .topLeading)
+                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])))
+                .overlay(alignment: .leading) {
+                    UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5)
+                        .fill(Color.accentColor).frame(width: 3)
+                }
                 .offset(x: gutter + CGFloat(pl.col) * w, y: f.y)
+                .animation(.easeInOut(duration: 0.15), value: f.y)
         }
     }
 
-    private func block(title: String, time: String, height: CGFloat, strike: Bool = false) -> some View {
+    private func block(title: String, detail: String, height: CGFloat, titleColor: Color,
+                       detailColor: Color = .secondary, strike: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.caption).fontWeight(.medium).lineLimit(height > 30 ? 2 : 1).strikethrough(strike)
-            if height > 26 { Text(time).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(titleColor)
+                .lineLimit(height > 40 ? 2 : 1).strikethrough(strike)
+            if height > 30 {
+                Text(detail).font(.system(size: 10)).monospacedDigit().foregroundStyle(detailColor.opacity(0.85)).lineLimit(1)
+            }
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
+        .padding(.leading, 9)
+        .padding(.trailing, 5)
+        .padding(.vertical, 4)
     }
 }

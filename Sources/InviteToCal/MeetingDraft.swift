@@ -29,6 +29,8 @@ final class MeetingDraft: ObservableObject, Identifiable {
 
     /// Set after the change is saved, with the record that undoes it.
     @Published var done: UndoRecord?
+    /// The main window's summary card shows editable fields while this is on.
+    @Published var editing = false
 
     private(set) var slotEdited = false
     private var settingSlot = false

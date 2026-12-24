@@ -1,77 +1,97 @@
 import SwiftUI
 import InviteCore
 
-/// The pasted message. While editing it is a text editor; after reading it shows the message with the
-/// parts the model used highlighted (found by locating the model's copied text in the message).
-struct MessagePane: View {
+/// The pasted message in a card. While editing it is a text editor; after reading it shows the
+/// message with the parts the model used highlighted (found by locating the model's copied text).
+struct MessageCard: View {
     @ObservedObject var model: AppModel
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Message").font(.headline)
-                Spacer()
-                if model.showingResult {
-                    Button("Edit Message") { model.editMessage() }
-                } else {
-                    Button("Paste") { model.pasteFromClipboard() }
-                        .help("Paste the message from the clipboard")
-                }
-            }
-            if model.showingResult {
-                ScrollView {
-                    Text(highlighted)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(8)
-                }
-                .background(Color(nsColor: .textBackgroundColor))
-                .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color(nsColor: .separatorColor)))
-                legend
-            } else {
+        if model.showingResult {
+            readView
+        } else {
+            editView
+        }
+    }
+
+    // MARK: Before reading
+
+    private var editView: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Card {
                 TextEditor(text: $model.pasted)
                     .font(.body)
                     .scrollContentBackground(.hidden)
-                    .padding(4)
-                    .background(Color(nsColor: .textBackgroundColor))
-                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color(nsColor: .separatorColor)))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 200, idealHeight: 260)
                     .overlay(alignment: .topLeading) {
                         if model.pasted.isEmpty {
-                            Text("Paste a meeting message copied from WhatsApp.")
+                            Text("Paste a meeting message copied from WhatsApp")
                                 .foregroundStyle(.tertiary)
-                                .padding(.horizontal, 9).padding(.vertical, 4)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
                                 .allowsHitTesting(false)
                         }
                     }
-                HStack {
-                    Button {
-                        Task { await model.read() }
-                    } label: {
-                        Text("Read Message")
-                    }
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(model.reading || model.pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    if model.reading { ProgressView().controlSize(.small) }
-                    Spacer()
+            }
+            HStack(spacing: 8) {
+                Button("Paste") { model.pasteFromClipboard() }
+                if !model.pasted.isEmpty {
                     Button("Clear") { model.clear() }
-                        .disabled(model.pasted.isEmpty)
                 }
+                Spacer()
+                if model.reading { ProgressView().controlSize(.small).padding(.trailing, 4) }
+                Button {
+                    Task { await model.read() }
+                } label: {
+                    Text(model.reading ? "Reading…" : "Read Message")
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(model.reading || model.pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .help("⌘↩")
+            }
+            .controlSize(.large)
+            if model.pasted.isEmpty {
+                HStack(spacing: 6) {
+                    Text("Anywhere on your Mac, copy a message and press")
+                    Keycap("⌃⌥Space")
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .padding(.top, 6)
             }
         }
     }
 
-    private var legend: some View {
-        HStack(spacing: 12) {
-            ForEach(marksInUse, id: \.self) { m in
-                HStack(spacing: 4) {
-                    RoundedRectangle(cornerRadius: 2).fill(m.color.opacity(0.3)).frame(width: 12, height: 10)
-                    Text(m.label)
+    // MARK: After reading
+
+    private var readView: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(highlighted)
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 12) {
+                    ForEach(marksInUse, id: \.self) { m in
+                        HStack(spacing: 5) {
+                            RoundedRectangle(cornerRadius: 2.5).fill(m.fill(scheme)).frame(width: 14, height: 10)
+                            Text(m.label)
+                        }
+                    }
+                    Spacer()
+                    Button("Edit Message") { model.editMessage() }
+                        .buttonStyle(.link)
                 }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
-            Spacer()
+            .padding(14)
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
     }
 
     private var marksInUse: [Mark] {
@@ -86,7 +106,7 @@ struct MessagePane: View {
     }
 
     private var highlighted: AttributedString {
-        let text = model.pasted
+        let text = model.pasted.trimmingCharacters(in: .whitespacesAndNewlines)
         var a = AttributedString(text)
         guard let d = model.draft else { return a }
         let e = d.read.evidence
@@ -96,17 +116,11 @@ struct MessagePane: View {
         ]
         var used: [Range<String.Index>] = []
         for (part, mark) in parts where !part.isEmpty {
-            // First occurrence that is not already highlighted.
-            var searchFrom = text.startIndex
-            while searchFrom < text.endIndex, let r = locate(part, in: text, from: searchFrom) {
-                if used.contains(where: { $0.overlaps(r) }) {
-                    searchFrom = r.upperBound
-                    continue
-                }
+            var from = text.startIndex
+            while from < text.endIndex, let r = locate(part, in: text, from: from) {
+                if used.contains(where: { $0.overlaps(r) }) { from = r.upperBound; continue }
                 used.append(r)
-                if let ar = Range(r, in: a) {
-                    a[ar].backgroundColor = mark.color.opacity(0.28)
-                }
+                if let ar = Range(r, in: a) { a[ar].backgroundColor = mark.fill(scheme) }
                 break
             }
         }

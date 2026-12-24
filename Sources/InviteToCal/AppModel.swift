@@ -15,6 +15,7 @@ final class AppModel: ObservableObject {
     @Published var drafts: [MeetingDraft] = []
     @Published var selected = 0 { didSet { followSelectedDraft() } }
     @Published var checkNotes: [String] = []
+    @Published var showCheckNotes = false
     @Published var messageKind: MessageKind = .none
     @Published var modelProblem: String? = InviteReader.problem
 

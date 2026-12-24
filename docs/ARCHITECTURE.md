@@ -168,12 +168,14 @@ With exactly one meeting, a missed meeting link (Google Meet, Zoom, Teams, Webex
 
 - `AppModel` (`ObservableObject`, a single shared instance): the pasted message, the `MeetingDraft`s, the calendar list, the day shown, Find Event state, the status line and the last `UndoRecord`. It also caches one day of events per date, and clears the cache on `EKEventStoreChanged`.
 - `MeetingDraft` (`ObservableObject`): one meeting being edited. It keeps the original `ReadMeeting`, including the copied text used for highlighting, plus the matches and the chosen target event. It tracks whether the user has moved the slot, so picking another target doesn't overwrite their edit.
-- **Main window** (`MainWindow`): an `NSWindow` with an `NSHostingController`, set to `sceneBridgingOptions = [.toolbars, .title]` so the SwiftUI toolbar and `.searchable` work. It is AppKit-managed so the panel and menu can open it from anywhere. The app is `LSUIElement`, switching to `.regular` (Dock icon) while this window is open.
-  - `MessagePane` finds each copied string in the original message (`MessageText.locate`, ignoring case and runs of spaces) and colours it in an `AttributedString`.
-  - `DraftForm` holds the editable fields, matches and actions.
+- **Main window** (`MainWindow`, mockup C): an `NSWindow` with an `NSHostingController`, set to `sceneBridgingOptions = [.toolbars, .title]` so the SwiftUI toolbar and `.searchable` work. It is AppKit-managed so the panel and menu can open it from anywhere. The app is `LSUIElement`, switching to `.regular` (Dock icon) while this window is open.
+  - The layout uses plain stacks: a scrolling left column and a fixed-width day sidebar. `HSplitView` was dropped because AppKit split views ignore SwiftUI safe-area insets, which hid the buttons under the status bar.
+  - `MessageCard` finds each copied string in the original message (`MessageText.locate`, ignoring case and runs of spaces) and colours it in an `AttributedString`.
+  - `SummaryCard` shows Title / When / Where rows. **Edit** turns the same rows into fields and native date pickers.
   - `DayView` / `DayCanvas` is a 24-hour grid. Overlapping items, including the proposed slot, are placed in side-by-side columns.
-  - `FindEventPane` is the search results and the event editor.
-- **Panel** (`QuickPanel`): a floating `NSPanel` that hides when the app is deactivated. It shows a compact form over the same `AppModel`, so ⌘E simply opens the window on the same drafts. Return is the default button; deletion goes through a confirmation dialog.
+  - `FindEventPane` takes the sidebar's place while searching.
+  - All colours are system colours, or come from `Palette` with separate light and dark values, so both appearances work.
+- **Panel** (`QuickPanel`, mockup D): a borderless floating `NSPanel` with a rounded material background. It hides when the app is deactivated, and its size follows the SwiftUI content (`sizingOptions = .preferredContentSize`). It shows a header, label/value rows, and a footer of key hints over the same `AppModel`, so ⌘E opens the window on the same drafts. Return triggers a hidden default button. For cancellations, the first Return arms the delete and the second does it, so no dialog is needed.
 - **Hotkey** (`HotKey`): Carbon `RegisterEventHotKey` for ⌃⌥Space with an application event handler. Unlike an event tap, this needs no Accessibility or Input Monitoring permission. If registration fails, the menu says so.
 - **Spotlight.** `applicationShouldHandleReopen` opens the panel, so launching the running app from Spotlight works as a shortcut. Real Spotlight actions need App Intents. Those require `appintentsmetadataprocessor` at build time, which ships only with Xcode.
 - **Launch at login** (`LoginItem`): `SMAppService.mainApp`. It is registered on first run and toggled from the menu.
@@ -185,6 +187,10 @@ With exactly one meeting, a missed meeting link (Google Meet, Zoom, Teams, Webex
 - A failed call is retried once after 0.7 s, except for context-size, guardrail and language errors. On an 8 GB Mac the model occasionally fails briefly when memory is tight.
 - `prewarm()` runs at launch, but not while a read is in progress.
 
+## App icon
+
+`scripts/make-icon.swift` draws the icon in code and writes `Resources/AppIcon.icns` (with `iconutil`) and a preview, `docs/icon.png`. The design is a calendar card shaped like a chat bubble, with one day checked, on a blue squircle using Apple's 1024 grid (824 pt shape, 100 pt margin). `build-app.sh` copies the `.icns` into the bundle; `CFBundleIconFile` points at it. Run `swift scripts/make-icon.swift` after changing the design.
+
 ## Debug snapshot mode
 
 Debug builds only (`#if DEBUG`), never in `build/InviteToCal.app`. Setting `INVITETOCAL_SNAPSHOT=/path/out.png` and `INVITETOCAL_SAMPLE=/path/sample.txt` makes the app:
@@ -193,4 +199,4 @@ Debug builds only (`#if DEBUG`), never in `build/InviteToCal.app`. Setting `INVI
 2. render the main window, or the panel with `INVITETOCAL_PANEL=1`, to a PNG;
 3. quit.
 
-`INVITETOCAL_FIND=text` also opens Find Event. See [TESTING.md](TESTING.md).
+`INVITETOCAL_FIND=text` also opens Find Event. `INVITETOCAL_APPEARANCE=light|dark` forces the appearance. `INVITETOCAL_EDIT=1` opens the summary in edit mode, and `INVITETOCAL_EMPTY=1` shows the empty window. See [TESTING.md](TESTING.md).

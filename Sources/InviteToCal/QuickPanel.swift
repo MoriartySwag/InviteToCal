@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import InviteCore
 
-/// The small floating panel opened by ⌃⌥Space, the menu bar, or reopening the app from Spotlight.
+/// Mockup D: a small floating panel, opened by ⌃⌥Space, the menu bar, or reopening the app from Spotlight.
 @MainActor
 final class QuickPanelController: NSObject, NSWindowDelegate {
     static let shared = QuickPanelController()
@@ -14,11 +14,13 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
     func show(text: String? = nil) {
         if panel == nil {
             let host = NSHostingController(rootView: QuickPanelView(model: AppModel.shared, state: state))
-            let p = QuickPanel(contentViewController: host)
-            p.title = "InviteToCal"
-            p.styleMask = [.titled, .closable, .fullSizeContentView, .utilityWindow]
-            p.titlebarAppearsTransparent = true
-            p.titleVisibility = .hidden
+            host.sizingOptions = [.preferredContentSize]
+            let p = QuickPanel(contentRect: NSRect(x: 0, y: 0, width: 460, height: 260),
+                               styleMask: [.borderless, .fullSizeContentView], backing: .buffered, defer: false)
+            p.contentViewController = host
+            p.isOpaque = false
+            p.backgroundColor = .clear
+            p.hasShadow = true
             p.level = .floating
             p.isFloatingPanel = true
             p.hidesOnDeactivate = true
@@ -42,7 +44,11 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
             Task { await model.read() }
         }
         NSApp.activate()
-        panel?.center()
+        if let p = panel, let screen = NSScreen.main {
+            // Upper third of the screen, like Spotlight.
+            let f = screen.visibleFrame
+            p.setFrameTopLeftPoint(NSPoint(x: f.midX - p.frame.width / 2, y: f.maxY - f.height * 0.22))
+        }
         panel?.makeKeyAndOrderFront(nil)
         state.focusTick += 1
     }
@@ -55,6 +61,10 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
         close()
         MainWindowController.shared.show()
     }
+
+    func windowDidResize(_ notification: Notification) {
+        panel?.invalidateShadow()
+    }
 }
 
 final class QuickPanel: NSPanel {
@@ -65,9 +75,11 @@ final class QuickPanel: NSPanel {
 
 @MainActor
 final class PanelState: ObservableObject {
-    @Published var confirmDelete = false
+    /// Cancellations: the first Return arms the delete, the second does it.
+    @Published var armedDelete = false
     @Published var focusTick = 0
-    func reset() { confirmDelete = false }
+    var lastAction = Date.distantPast
+    func reset() { armedDelete = false }
 }
 
 struct QuickPanelView: View {
@@ -75,247 +87,290 @@ struct QuickPanelView: View {
     @ObservedObject var state: PanelState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            header
-            content
-            footer
+        VStack(spacing: 0) {
+            if model.reading {
+                message(icon: nil, "Reading the clipboard on this Mac…", busy: true)
+            } else if let d = model.draft {
+                PanelDraft(model: model, draft: d, state: state).id(d.id)
+            } else {
+                message(icon: "doc.on.clipboard", model.status.isEmpty ? "No meeting found in the clipboard." : model.status)
+                Divider()
+                HStack(spacing: 6) {
+                    Keycap("⌘E"); Text("open window")
+                    Spacer()
+                    Keycap("esc"); Text("close")
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+            }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 14)
         .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.line))
+        .background {
+            // Keys that work anywhere in the panel.
+            Group {
+                Button("") { QuickPanelController.shared.openMainWindow() }.keyboardShortcut("e", modifiers: .command)
+                Button("") { QuickPanelController.shared.close() }.keyboardShortcut(.cancelAction)
+            }
+            .opacity(0)
+        }
     }
 
-    // MARK: Parts
+    private func message(icon: String?, _ text: String, busy: Bool = false) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            if busy { ProgressView().controlSize(.small) }
+            if let icon { Image(systemName: icon).foregroundStyle(.secondary) }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(text)
+                if !busy && !model.pasted.isEmpty {
+                    Text(model.pasted.prefix(140) + (model.pasted.count > 140 ? "…" : ""))
+                        .font(.caption).foregroundStyle(.tertiary).lineLimit(3)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+    }
+}
+
+private struct PanelDraft: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var draft: MeetingDraft
+    @ObservedObject var state: PanelState
+
+    enum Field: Hashable { case title, date, start, end, venue, link }
+    @FocusState private var focus: Field?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            rows
+            Divider()
+            footer
+        }
+        .onAppear { focus = startField }
+        .onChange(of: state.focusTick) { _, _ in focus = startField }
+        .background {
+            Button("") { primary() }.keyboardShortcut(.defaultAction).opacity(0)
+        }
+    }
+
+    /// Start on the date, as in the mockup, so the title is not selected and Return adds straight away.
+    private var startField: Field? { draft.kind == .cancel || !draft.hasSlot ? nil : .date }
+
+    // MARK: Header
 
     private var header: some View {
         HStack(spacing: 8) {
-            Image(systemName: "calendar.badge.plus").foregroundStyle(.secondary)
-            Text(headline).font(.headline)
-            Spacer()
+            TextField("Title", text: $draft.title)
+                .textFieldStyle(.plain)
+                .font(.system(size: 15, weight: .medium))
+                .focused($focus, equals: .title)
+            Text(source).foregroundStyle(.secondary).fixedSize()
             if model.drafts.count > 1 {
-                Picker("", selection: $model.selected) {
-                    ForEach(model.drafts.indices, id: \.self) { i in Text("\(i + 1) of \(model.drafts.count)").tag(i) }
-                }
-                .labelsHidden()
-                .fixedSize()
+                Text("\(model.selected + 1) of \(model.drafts.count)")
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Color.secondary.opacity(0.12), in: Capsule())
             }
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 50)
+    }
+
+    private var source: String {
+        switch draft.kind {
+        case .new: return "— from clipboard"
+        case .reschedule: return "— moved"
+        case .cancel: return "— cancelled"
         }
     }
 
-    private var headline: String {
-        if model.reading { return "Reading clipboard…" }
-        guard let d = model.draft else { return "InviteToCal" }
-        switch d.kind {
-        case .new: return "New meeting"
-        case .reschedule: return "Move a meeting"
-        case .cancel: return "Cancel a meeting"
-        }
-    }
+    // MARK: Rows
 
     @ViewBuilder
-    private var content: some View {
-        if model.reading {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Reading on this Mac. Nothing leaves it.").foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 80, alignment: .leading)
-        } else if let d = model.draft {
-            PanelDraftFields(model: model, draft: d, state: state).id(d.id)
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(model.status.isEmpty ? "No meeting found in the clipboard text." : model.status)
-                if !model.pasted.isEmpty {
-                    Text(model.pasted.prefix(160) + (model.pasted.count > 160 ? "…" : ""))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(3)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-        }
-    }
-
-    private var footer: some View {
-        HStack(spacing: 10) {
-            Button("Open in Window") { QuickPanelController.shared.openMainWindow() }
-                .keyboardShortcut("e", modifiers: .command)
-                .help("⌘E")
-            if model.lastUndo != nil {
-                Button("Undo") { model.undo() }
-            }
-            Spacer()
-            Button("Close") { QuickPanelController.shared.close() }
-                .keyboardShortcut(.cancelAction)
-            primaryButton
-        }
-    }
-
-    @ViewBuilder
-    private var primaryButton: some View {
-        if let d = model.draft, !model.reading {
-            PanelPrimaryButton(model: model, draft: d, state: state)
-        }
-    }
-}
-
-private struct PanelPrimaryButton: View {
-    @ObservedObject var model: AppModel
-    @ObservedObject var draft: MeetingDraft
-    @ObservedObject var state: PanelState
-
-    var body: some View {
-        if draft.done != nil {
-            Button(nextLabel) { advance() }
-                .keyboardShortcut(.defaultAction)
-        } else {
-            switch draft.kind {
-            case .new:
-                Button("Add to Calendar") { model.add(draft); }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!model.hasAccess || model.calendarID.isEmpty || draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
-            case .reschedule:
-                Button("Update Event") { model.update(draft) }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(draft.target == nil || !draft.hasSlot)
-            case .cancel:
-                Button("Delete Event…") { state.confirmDelete = true }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(draft.target == nil)
-            }
-        }
-    }
-
-    private var hasNext: Bool { model.drafts.indices.contains(model.selected + 1) }
-    private var nextLabel: String { hasNext ? "Next Meeting" : "Done" }
-
-    private func advance() {
-        if hasNext { model.selected += 1 } else { QuickPanelController.shared.close() }
-    }
-}
-
-private struct PanelDraftFields: View {
-    @ObservedObject var model: AppModel
-    @ObservedObject var draft: MeetingDraft
-    @ObservedObject var state: PanelState
-    @FocusState private var titleFocused: Bool
-
-    var body: some View {
-        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
-            GridRow {
-                label("Title")
-                TextField("Title", text: $draft.title).labelsHidden().focused($titleFocused)
-            }
+    private var rows: some View {
+        VStack(spacing: 0) {
             if draft.kind != .new {
-                GridRow(alignment: .firstTextBaseline) {
-                    label(draft.kind == .reschedule ? "Moves" : "Deletes")
-                    targetLine
+                row(draft.kind == .reschedule ? "Moves" : "Deletes", active: false) {
+                    if let t = draft.target {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(t.title).lineLimit(1)
+                            Text(Fmt.slot(t.start, t.end)).font(.caption).foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text(model.hasAccess ? "No matching event" : "No calendar access").foregroundStyle(.secondary)
+                    }
                 }
             }
             if draft.kind != .cancel {
-                GridRow {
-                    label(draft.kind == .reschedule ? "New time" : "When")
-                    if draft.hasSlot {
-                        HStack(spacing: 6) {
-                            DatePicker("Date", selection: Binding(get: { draft.start }, set: { draft.moveDay(to: $0) }),
-                                       displayedComponents: .date).labelsHidden()
-                            DatePicker("Starts", selection: Binding(get: { draft.start }, set: { draft.moveStart(to: $0) }),
-                                       displayedComponents: .hourAndMinute).labelsHidden()
-                            Text("to").foregroundStyle(.secondary)
-                            DatePicker("Ends", selection: $draft.end, in: draft.start.addingTimeInterval(5 * 60)...,
-                                       displayedComponents: .hourAndMinute).labelsHidden()
-                        }
-                    } else {
-                        Text("No new time in the message. Open in Window to set one.").foregroundStyle(.secondary)
+                if draft.hasSlot {
+                    row("Date", active: focus == .date) {
+                        DatePicker("", selection: Binding(get: { draft.start }, set: { draft.moveDay(to: $0) }),
+                                   displayedComponents: .date)
+                            .focused($focus, equals: .date)
                     }
+                    row("Time", active: focus == .start || focus == .end) {
+                        HStack(spacing: 4) {
+                            DatePicker("", selection: Binding(get: { draft.start }, set: { draft.moveStart(to: $0) }),
+                                       displayedComponents: .hourAndMinute)
+                                .focused($focus, equals: .start)
+                            Text("–").foregroundStyle(.secondary)
+                            DatePicker("", selection: $draft.end, in: draft.start.addingTimeInterval(5 * 60)...,
+                                       displayedComponents: .hourAndMinute)
+                                .focused($focus, equals: .end)
+                        }
+                    }
+                } else {
+                    row("New time", active: false) { Text("Not in the message").foregroundStyle(.secondary) }
                 }
-                GridRow {
-                    label("Venue")
-                    TextField("Venue", text: $draft.venue).labelsHidden()
+                row("Location", active: focus == .venue) {
+                    PlainField(placeholder: "None", text: $draft.venue).focused($focus, equals: .venue)
                 }
                 if !draft.link.isEmpty {
-                    GridRow {
-                        label("Link")
-                        TextField("Link", text: $draft.link).labelsHidden()
+                    row("Online", active: focus == .link) {
+                        TextField("None", text: $draft.link).textFieldStyle(.plain)
+                            .multilineTextAlignment(.trailing).truncationMode(.middle).focused($focus, equals: .link)
                     }
                 }
             }
             if draft.kind == .new {
-                GridRow {
-                    label("Calendar")
-                    Picker("Calendar", selection: $model.calendarID) {
-                        ForEach(model.calendars) { c in
-                            Label { Text(c.title) } icon: { colorDot(c.color) }.tag(c.id)
-                        }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
+                row("Calendar", active: false) { calendarMenu }
+            }
+            if let note = note {
+                HStack(spacing: 6) {
+                    if !clashes.isEmpty { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+                    Text(note).lineLimit(2)
+                    Spacer()
                 }
-            }
-            statusRow
-        }
-        .onAppear { titleFocused = true }
-        .onChange(of: state.focusTick) { _, _ in titleFocused = true }
-        .confirmationDialog("Delete “\(draft.target?.title ?? "")”?", isPresented: $state.confirmDelete, titleVisibility: .visible) {
-            Button("Delete Event", role: .destructive) {
-                if let t = draft.target { model.delete(t, for: draft) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            if let t = draft.target { Text("\(Fmt.slot(t.start, t.end)). You can undo this right after.") }
-        }
-    }
-
-    private func label(_ s: String) -> some View {
-        Text(s).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
-    }
-
-    @ViewBuilder
-    private var targetLine: some View {
-        if let t = draft.target {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(t.title).lineLimit(1)
-                Text(Fmt.slot(t.start, t.end)).font(.caption).foregroundStyle(.secondary)
-                if draft.matches.count > 1 || draft.picked != nil {
-                    Text("\(draft.matches.count) possible events. Open in Window to pick another.")
-                        .font(.caption2).foregroundStyle(.tertiary)
-                }
-            }
-        } else {
-            Text(model.hasAccess ? "No matching event found. Open in Window to search." : "Calendar access is off.")
+                .font(.caption)
                 .foregroundStyle(.secondary)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+            }
         }
+        .labelsHidden()
+        .datePickerStyle(.field)
+        .padding(.vertical, 4)
     }
 
-    @ViewBuilder
-    private var statusRow: some View {
-        let text = statusText
-        if !text.isEmpty {
-            GridRow {
-                Color.clear.frame(width: 1, height: 1)
-                HStack(spacing: 5) {
-                    if !clashes.isEmpty && draft.done == nil {
-                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
-                    }
-                    Text(text).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+    private func row<V: View>(_ label: String, active: Bool, @ViewBuilder value: () -> V) -> some View {
+        HStack(spacing: 16) {
+            Text(label)
+            Spacer(minLength: 8)
+            value()
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 40)
+        .background(active ? Color.primary.opacity(0.06) : .clear)
+    }
+
+    private var calendarMenu: some View {
+        Menu {
+            ForEach(model.calendars) { c in
+                Button { model.calendarID = c.id } label: { Label { Text(c.title) } icon: { colorDot(c.color, size: 10) } }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                if let c = model.calendars.first(where: { $0.id == model.calendarID }) {
+                    colorDot(c.color); Text(c.title)
+                } else {
+                    Text("None")
                 }
             }
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
     }
 
     private var clashes: [EventSnapshot] {
-        guard draft.kind != .cancel, draft.hasSlot else { return [] }
-        let others = model.events(on: draft.start).filter { !$0.isAllDay }
+        guard draft.kind != .cancel, draft.hasSlot, draft.done == nil else { return [] }
         _ = model.calendarVersion
+        let others = model.events(on: draft.start).filter { !$0.isAllDay }
         return Clash.find(start: draft.start, end: draft.end, among: others, ignoring: draft.target?.id)
     }
 
-    private var statusText: String {
-        if draft.done != nil { return model.status }
-        if !clashes.isEmpty {
-            return "Clashes with " + clashes.map { "\($0.title) (\(Fmt.time($0.start))–\(Fmt.time($0.end)))" }.joined(separator: ", ")
+    private var note: String? {
+        if !clashes.isEmpty { return "Clashes with " + clashes.map(\.title).joined(separator: ", ") }
+        if draft.kind == .new && draft.read.endGuessed && !draft.slotEdited && draft.done == nil {
+            return "No end time in the message, so it is one hour."
         }
-        if draft.read.endGuessed && draft.kind == .new && !draft.slotEdited { return "No end time in the message, so it is one hour." }
-        return ""
+        return nil
+    }
+
+    // MARK: Footer
+
+    private var footer: some View {
+        HStack(spacing: 6) {
+            if let done = draft.done {
+                Image(systemName: "checkmark").foregroundStyle(.green)
+                Text(doneText(done)).foregroundStyle(.primary)
+                Button("Undo") { model.undo() }.buttonStyle(.link).padding(.leading, 4)
+                Spacer()
+                Keycap("↩"); Text(hasNext ? "next meeting" : "close")
+            } else {
+                Keycap("⇥"); Text("next field")
+                Spacer()
+                Keycap("⌘E"); Text("edit")
+                Spacer()
+                Keycap("↩")
+                Text(primaryLabel).foregroundStyle(state.armedDelete ? Color.red : (canAct ? .secondary : Color.secondary.opacity(0.5)))
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 16)
+        .frame(height: 38)
+    }
+
+    private var hasNext: Bool { model.drafts.indices.contains(model.selected + 1) }
+
+    private var canAct: Bool {
+        switch draft.kind {
+        case .new: return model.hasAccess && !model.calendarID.isEmpty && !draft.title.trimmingCharacters(in: .whitespaces).isEmpty
+        case .reschedule: return draft.target != nil && draft.hasSlot
+        case .cancel: return draft.target != nil
+        }
+    }
+
+    private var primaryLabel: String {
+        switch draft.kind {
+        case .new: return "Add to Calendar"
+        case .reschedule: return "Update Event"
+        case .cancel: return state.armedDelete ? "Press again to delete" : "Delete Event"
+        }
+    }
+
+    private func doneText(_ r: UndoRecord) -> String {
+        switch r {
+        case .added: return "Added to \(model.calendars.first { $0.id == model.calendarID }?.title ?? "Calendar")"
+        case .updated: return "Event updated"
+        case .deleted: return "Event deleted"
+        }
+    }
+
+    private func primary() {
+        // One key press can reach both the field and the default button; act once.
+        guard Date().timeIntervalSince(state.lastAction) > 0.35 else { return }
+        state.lastAction = Date()
+        if draft.done != nil {
+            if hasNext { model.selected += 1; state.armedDelete = false } else { QuickPanelController.shared.close() }
+            return
+        }
+        guard canAct else { return }
+        switch draft.kind {
+        case .new: model.add(draft)
+        case .reschedule: model.update(draft)
+        case .cancel:
+            if state.armedDelete, let t = draft.target {
+                model.delete(t, for: draft)
+                state.armedDelete = false
+            } else {
+                state.armedDelete = true
+            }
+        }
     }
 }
