@@ -173,6 +173,7 @@ public enum Checks {
                 notes.append(meetings[i].title.isEmpty ? "No title from the model; used “\(fallback)”."
                                                        : "Title “\(meetings[i].title)” looks like a date; used “\(fallback)”.")
                 meetings[i].title = fallback
+                meetings[i].evidence.title = fallback
             }
         }
 

@@ -65,3 +65,24 @@ public enum InviteReader {
         """
     }
 }
+
+extension InviteReader {
+    /// A model error in plain words.
+    public static func describe(_ error: Error) -> String {
+        if let e = error as? LanguageModelSession.GenerationError {
+            switch e {
+            case .exceededContextWindowSize:
+                return "The message is too long for the on-device model. Paste only the part with the invite."
+            case .guardrailViolation:
+                return "The on-device model declined to read this message. Fill in the details by hand."
+            case .assetsUnavailable:
+                return "The on-device model is not ready. Try again in a few minutes."
+            case .decodingFailure:
+                return "The model's answer could not be read. Try again."
+            default:
+                return "Could not read the message: \(e.localizedDescription)"
+            }
+        }
+        return "Could not read the message: \(error.localizedDescription)"
+    }
+}

@@ -34,6 +34,10 @@ public struct CalendarInfo: Sendable, Identifiable, Equatable, Hashable {
     public var title: String
     public var color: RGB
     public var source: String
+
+    public init(id: String, title: String, color: RGB, source: String) {
+        self.id = id; self.title = title; self.color = color; self.source = source
+    }
 }
 
 /// Everything needed to put an event back after a change.
