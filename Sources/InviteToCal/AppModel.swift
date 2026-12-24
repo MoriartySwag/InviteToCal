@@ -3,7 +3,7 @@ import Combine
 import EventKit
 import InviteCore
 
-/// App state shared by the main window (and later the menu bar panel).
+/// App state behind the panel.
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
@@ -13,9 +13,8 @@ final class AppModel: ObservableObject {
     @Published var reading = false
     @Published var showingResult = false
     @Published var drafts: [MeetingDraft] = []
-    @Published var selected = 0 { didSet { followSelectedDraft() } }
+    @Published var selected = 0
     @Published var checkNotes: [String] = []
-    @Published var showCheckNotes = false
     @Published var messageKind: MessageKind = .none
     @Published var modelProblem: String? = InviteReader.problem
 
@@ -26,7 +25,6 @@ final class AppModel: ObservableObject {
     @Published var calendarID = UserDefaults.standard.string(forKey: "calendarID") ?? "" {
         didSet { UserDefaults.standard.set(calendarID, forKey: "calendarID") }
     }
-    @Published var shownDay = Calendar.current.startOfDay(for: .now)
     /// Bumped whenever the calendar changes, so views re-read events.
     @Published var calendarVersion = 0
 
@@ -38,20 +36,12 @@ final class AppModel: ObservableObject {
     @Published var searchText = "" { didSet { runSearch() } }
     @Published var searchResults: [EventSnapshot] = []
     @Published var editor: EventEditor?
-    @Published var pendingDelete: PendingDelete?
 
     let calendar = CalendarStore()
     private var dayCache: [String: [EventSnapshot]] = [:]
-    private var draftWatch: AnyCancellable?
     private var storeWatch: AnyCancellable?
 
     var draft: MeetingDraft? { drafts.indices.contains(selected) ? drafts[selected] : nil }
-
-    struct PendingDelete: Identifiable {
-        let id = UUID()
-        let event: EventSnapshot
-        let draft: MeetingDraft?
-    }
 
     // MARK: Setup
 
@@ -107,7 +97,6 @@ final class AppModel: ObservableObject {
             for d in drafts where d.kind != .new { findMatches(for: d) }
             showingResult = true
             selected = 0
-            followSelectedDraft()
             switch result.kind {
             case .none: status = "No meeting found in this message."
             case .new: status = drafts.count == 1 ? "Found 1 meeting. Check the details, then add it." : "Found \(drafts.count) meetings. Check each one, then add it."
@@ -130,18 +119,6 @@ final class AppModel: ObservableObject {
         messageKind = .none
         showingResult = false
         status = ""
-    }
-
-    /// Keeps the day view on the selected meeting's day, and follows it as its date changes.
-    private func followSelectedDraft() {
-        draftWatch = nil
-        guard let d = draft else { return }
-        shownDay = Calendar.current.startOfDay(for: d.hasSlot ? d.start : (d.target?.start ?? d.start))
-        draftWatch = d.$start
-            .map { Calendar.current.startOfDay(for: $0) }
-            .removeDuplicates()
-            .dropFirst()
-            .sink { [weak self] day in self?.shownDay = day }
     }
 
     // MARK: Events
@@ -179,7 +156,6 @@ final class AppModel: ObservableObject {
         d.picked = nil
         d.chosenID = match.id
         d.choose(match.event)
-        shownDay = Calendar.current.startOfDay(for: d.hasSlot ? d.start : match.event.start)
     }
 
     // MARK: Changes
@@ -215,16 +191,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func askDelete(_ event: EventSnapshot, for d: MeetingDraft?) {
-        pendingDelete = PendingDelete(event: event, draft: d)
-    }
-
-    func confirmDelete() {
-        guard let p = pendingDelete else { return }
-        pendingDelete = nil
-        delete(p.event, for: p.draft)
-    }
-
     /// Deletes after the user has confirmed.
     func delete(_ event: EventSnapshot, for d: MeetingDraft?) {
         do {
@@ -258,6 +224,10 @@ final class AppModel: ObservableObject {
 
     private func runSearch() {
         let q = searchText.trimmingCharacters(in: .whitespaces)
+        if let fake = fakeEvents {
+            searchResults = q.isEmpty ? [] : fake.filter { $0.title.lowercased().contains(q.lowercased()) }
+            return
+        }
         guard hasAccess, !q.isEmpty else { searchResults = []; return }
         let cal = Calendar.current
         let today = cal.startOfDay(for: .now)
@@ -267,7 +237,6 @@ final class AppModel: ObservableObject {
 
     func openEditor(_ e: EventSnapshot) {
         editor = EventEditor(e)
-        shownDay = Calendar.current.startOfDay(for: e.start)
     }
 
     func saveEditor() {
@@ -282,16 +251,6 @@ final class AppModel: ObservableObject {
         } catch {
             status = "Could not update: \(error.localizedDescription)"
         }
-    }
-
-    /// Use an event found by hand as the target of the current reschedule or cancellation.
-    func useForDraft(_ e: EventSnapshot) {
-        guard let d = draft, d.kind != .new else { return }
-        d.picked = e
-        d.chosenID = nil
-        d.choose(e)
-        searchText = ""
-        editor = nil
     }
 }
 

@@ -1,6 +1,6 @@
 # InviteToCal
 
-A small macOS menu bar app. Copy a work meeting message from WhatsApp, press **⌘Space**, type **InviteToCal**, press **Return**, paste with **⌘V**, check what it found, press **Return**. The meeting is in your calendar.
+A small macOS app that is just one box. Copy a work meeting message from WhatsApp, press **⌘Space**, type **InviteToCal**, press **Return**, paste with **⌘V**, check what it found, press **Return**. The meeting is in your calendar.
 
 It also handles messages that move or cancel a meeting: it finds the event you already have, shows the old and new time, and updates or deletes it when you say so.
 
@@ -23,19 +23,20 @@ open build/InviteToCal.app
 
 On first run:
 
-1. The main window opens, and a calendar icon appears in the menu bar.
+1. The paste box opens in the upper part of the screen.
 2. macOS asks for calendar access. Allow it.
-3. The app registers itself to launch at login. Turn this off in the menu bar menu if you prefer.
+3. The app registers itself to launch at login. Turn this off in the box's ⋯ menu if you prefer.
 
-After that, the app lives in the menu bar. See [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+There is no window, Dock icon or menu bar icon. Open it from Spotlight. See [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 
 ## Ways in
 
 | How | What happens |
 |---|---|
-| ⌘Space, type "InviteToCal", Return | Small panel with a paste box; ⌘V reads the message at once |
-| Menu bar icon > Paste a Message… | Same panel |
-| Menu bar icon > Open InviteToCal, or ⌘E in the panel | Main window: highlighted message, all fields, day view, Find Event |
+| ⌘Space, type "InviteToCal", Return | The paste box; ⌘V reads the message at once |
+| ⌘E in the box | All fields, and the message with the parts used highlighted |
+| ⌘F in the box | Find any event, edit or delete it |
+| ⋯ in the box | Calendar for new meetings, Undo, Launch at Login, Quit |
 
 ## Tests
 
@@ -73,8 +74,8 @@ How it works, and why the schema is written by hand: [docs/ARCHITECTURE.md](docs
 
 ## Uninstall
 
-1. Menu bar icon > turn off **Launch at Login** (or remove it in System Settings > General > Login Items).
-2. Menu bar icon > **Quit InviteToCal**.
+1. Open the box, ⋯ > turn off **Launch at Login** (or remove it in System Settings > General > Login Items).
+2. ⋯ > **Quit InviteToCal** (or ⌘Q).
 3. Delete this folder.
 
 Events the app added stay in your calendar. To find them, search Calendar for "Added by InviteToCal".
@@ -86,7 +87,8 @@ Events the app added stay in your calendar. To find them, search Calendar for "A
 - Undoing a delete puts back a new single event with the same title, time, place, notes, link and alerts. Invitees, attachments and repeat rules are not restored.
 - Changes to a repeating event apply to that one occurrence.
 - Updating an event you were invited to (rather than organised) may only change your copy, depending on the calendar service. Attendees are not notified.
-- The panel and the main window share one message. Opening the panel replaces what is in the window.
+- The box hides when you click another app. Opening it again from Spotlight starts with an empty paste box, so a meeting you had not added yet is dropped (paste it again).
+- There is no day view any more; a clash with an existing event is shown as a line under the fields.
 - The app is signed ad hoc. After a rebuild, macOS may ask for calendar access again.
 - The login item points at `build/InviteToCal.app`. If you move the app, turn Launch at Login off and on again.
 - Spotlight opens the app, and the app shows the paste box. A real Spotlight action (typing the message into Spotlight itself) needs App Intents, whose build step (`appintentsmetadataprocessor`) ships only with Xcode.

@@ -28,22 +28,7 @@ func colorDot(_ rgb: RGB, size: CGFloat = 8) -> Image {
 
 /// Colours that work in light and dark mode.
 enum Palette {
-    static let card = Color(nsColor: .controlBackgroundColor)
-    static let window = Color(nsColor: .windowBackgroundColor)
     static let line = Color(nsColor: .separatorColor)
-    /// The day sidebar: a step away from the window background, like a source list.
-    static let sidebar = Color(nsColor: NSColor(name: nil) { a in
-        a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(white: 0.13, alpha: 1) : NSColor(white: 0.965, alpha: 1)
-    })
-    static let existing = Color(nsColor: NSColor(name: nil) { a in
-        a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(white: 0.24, alpha: 1) : NSColor(white: 0.90, alpha: 1)
-    })
-    static let existingBar = Color(nsColor: NSColor(name: nil) { a in
-        a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(white: 0.45, alpha: 1) : NSColor(white: 0.68, alpha: 1)
-    })
 }
 
 /// Highlight colours for the parts of the message the model used.
@@ -68,42 +53,6 @@ enum Mark: CaseIterable {
         case .old: return "Earlier time"
         }
     }
-}
-
-/// A rounded, bordered box, like a grouped list section.
-struct Card<Content: View>: View {
-    var padding: CGFloat = 0
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        content
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.line))
-    }
-}
-
-/// One line of a card: a grey label on the left, the value on the right.
-struct InfoRow<Value: View>: View {
-    let label: String
-    var alignTop = false
-    @ViewBuilder var value: Value
-
-    var body: some View {
-        HStack(alignment: alignTop ? .firstTextBaseline : .center, spacing: 16) {
-            Text(label).foregroundStyle(.secondary)
-            Spacer(minLength: 8)
-            value.multilineTextAlignment(.trailing)
-        }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 38)
-        .padding(.vertical, alignTop ? 8 : 0)
-    }
-}
-
-struct RowDivider: View {
-    var body: some View { Divider().padding(.leading, 14) }
 }
 
 /// A key cap like ↩ or ⌘E, for keyboard hints.
@@ -142,4 +91,29 @@ struct PlainField: View {
         .textFieldStyle(.plain)
         .multilineTextAlignment(trailing ? .trailing : .leading)
     }
+}
+
+/// The message with the parts the model used highlighted. The model copies text exactly, so each part
+/// can be found in the message; the first match that is not already highlighted gets the colour.
+func highlighted(_ message: String, _ e: Evidence, _ scheme: ColorScheme) -> AttributedString {
+    let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+    var a = AttributedString(text)
+    let parts: [(String, Mark)] = [(e.title, .title), (e.date, .when), (e.start, .when), (e.end, .when),
+                                   (e.venue, .venue), (e.oldDate, .old), (e.oldStart, .old)]
+    var used: [Range<String.Index>] = []
+    for (part, mark) in parts where !part.isEmpty {
+        var from = text.startIndex
+        while from < text.endIndex {
+            let tail = String(text[from...])
+            guard let rr = MessageText.locate(part, in: tail) else { break }
+            let lo = text.index(from, offsetBy: tail.distance(from: tail.startIndex, to: rr.lowerBound))
+            let hi = text.index(lo, offsetBy: tail.distance(from: rr.lowerBound, to: rr.upperBound))
+            let r = lo..<hi
+            if used.contains(where: { $0.overlaps(r) }) { from = hi; continue }
+            used.append(r)
+            if let ar = Range(r, in: a) { a[ar].backgroundColor = mark.fill(scheme) }
+            break
+        }
+    }
+    return a
 }

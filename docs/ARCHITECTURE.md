@@ -26,7 +26,7 @@ Three Swift targets share one library:
 | Target | What it is |
 |---|---|
 | `InviteCore` | Everything that is not UI: reading, parsing, checks, matching, EventKit wrapper |
-| `InviteToCal` | The app: menu bar, paste panel, main window |
+| `InviteToCal` | The app: one floating panel |
 | `reader-eval` | Runs `samples/*.txt` through the model and compares with `*.expected.json` |
 | `core-check` | Checks the pure logic without the model or calendar |
 
@@ -166,21 +166,20 @@ With exactly one meeting, a missed meeting link (Google Meet, Zoom, Teams, Webex
 
 ## App structure
 
-- `AppModel` (`ObservableObject`, a single shared instance): the pasted message, the `MeetingDraft`s, the calendar list, the day shown, Find Event state, the status line and the last `UndoRecord`. It also caches one day of events per date, and clears the cache on `EKEventStoreChanged`.
+- `AppModel` (`ObservableObject`, a single shared instance): the pasted message, the `MeetingDraft`s, the calendar list, Find Event state, the status line and the last `UndoRecord`. It also caches one day of events per date, and clears the cache on `EKEventStoreChanged`.
 - `MeetingDraft` (`ObservableObject`): one meeting being edited. It keeps the original `ReadMeeting`, including the copied text used for highlighting, plus the matches and the chosen target event. It tracks whether the user has moved the slot, so picking another target doesn't overwrite their edit.
-- **Main window** (`MainWindow`, mockup C): an `NSWindow` with an `NSHostingController`, set to `sceneBridgingOptions = [.toolbars, .title]` so the SwiftUI toolbar and `.searchable` work. It is AppKit-managed so the panel and menu can open it from anywhere. The app is `LSUIElement`, switching to `.regular` (Dock icon) while this window is open.
-  - The layout uses plain stacks: a scrolling left column and a fixed-width day sidebar. `HSplitView` was dropped because AppKit split views ignore SwiftUI safe-area insets, which hid the buttons under the status bar.
-  - `MessageCard` finds each copied string in the original message (`MessageText.locate`, ignoring case and runs of spaces) and colours it in an `AttributedString`.
-  - `SummaryCard` shows Title / When / Where rows. **Edit** turns the same rows into fields and native date pickers.
-  - `DayView` / `DayCanvas` is a 24-hour grid. Overlapping items, including the proposed slot, are placed in side-by-side columns.
-  - `FindEventPane` takes the sidebar's place while searching.
+- **The panel is the whole app** (`QuickPanel.swift`, mockup D). There is no window, Dock icon (`LSUIElement`, `.accessory`) or menu bar item; the SwiftUI `App` has only an empty `Settings` scene, which is never shown. An earlier version had a main window (mockup C) with a day view and a menu bar menu; they were removed at the user's request, and what they did moved into the panel.
+  - `QuickPanelController` owns a borderless floating `NSPanel` with a rounded material background. It hides when the app is deactivated, and its size follows the SwiftUI content (`sizingOptions = .preferredContentSize`), growing down from the top edge.
+  - `PanelState.mode` is `paste`, `result` or `find`. The result view is a header, label/value rows and a footer of key hints. Return triggers a hidden default button; for cancellations the first Return arms the delete and the second does it, so no dialog is needed.
+  - ⌘E shows the detail rows and the highlighted message (`highlighted()` in `Helpers.swift`: each copied string is found in the original message with `MessageText.locate`, ignoring case and runs of spaces, and coloured in an `AttributedString`). These sit in a `ScrollView` capped at 300 pt. Without the cap, a long message made the panel taller than the screen; AppKit then moved the window, SwiftUI resized it, and the loop overflowed the stack inside Auto Layout (`NSISEngine`, SIGSEGV).
+  - The target menu (Moves / Deletes) lists `draft.matches` and **Search Calendar…**, which opens Find in picking mode: the chosen event becomes the draft's target.
+  - The ⋯ menu holds what the menu bar used to: paste another, Find, Undo, calendar for new meetings, Launch at Login, Quit.
   - All colours are system colours, or come from `Palette` with separate light and dark values, so both appearances work.
-- **Panel** (`QuickPanel`, mockup D): a borderless floating `NSPanel` with a rounded material background. It hides when the app is deactivated, and its size follows the SwiftUI content (`sizingOptions = .preferredContentSize`). It shows a header, label/value rows, and a footer of key hints over the same `AppModel`, so ⌘E opens the window on the same drafts. Return triggers a hidden default button. For cancellations, the first Return arms the delete and the second does it, so no dialog is needed.
 - **Spotlight** opens the paste box. Real Spotlight actions are App Intents, which need `appintentsmetadataprocessor` at build time to write the intents metadata. That tool ships only with Xcode (the Command Line Tools have only its build spec), so the app uses launching instead:
-  - `applicationShouldHandleReopen` (the app is already running) shows `QuickPanelController.showPasteBox()`;
-  - a cold launch does the same, unless the launch Apple event carries `keyAELaunchedAsLogInItem` (started at login: stay in the menu bar) or it is the first run (show the main window).
-- **Paste box** (`PasteBox` in `QuickPanel.swift`): a plain text field. A change of more than 15 characters at once counts as a paste and is read straight away; typed text is read on Return. There used to be a global hotkey (Carbon `RegisterEventHotKey`, ⌃⌥Space); it was removed at the user's request.
-- **Launch at login** (`LoginItem`): `SMAppService.mainApp`. It is registered on first run and toggled from the menu.
+  - `applicationShouldHandleReopen` (the app is already running) shows `QuickPanelController.showPasteBox()`, or brings the panel forward if it is still on screen;
+  - a cold launch does the same, unless the launch Apple event carries `keyAELaunchedAsLogInItem` (started at login: stay hidden).
+- **Paste box** (`PasteBox`): a plain text field. A change of more than 15 characters at once counts as a paste and is read straight away; typed text is read on Return. There used to be a global hotkey (Carbon `RegisterEventHotKey`, ⌃⌥Space); it was removed at the user's request.
+- **Launch at login** (`LoginItem`): `SMAppService.mainApp`. It is registered on first run and toggled from the ⋯ menu.
 
 ## On-device model notes
 
@@ -195,10 +194,6 @@ With exactly one meeting, a missed meeting link (Google Meet, Zoom, Teams, Webex
 
 ## Debug snapshot mode
 
-Debug builds only (`#if DEBUG`), never in `build/InviteToCal.app`. Setting `INVITETOCAL_SNAPSHOT=/path/out.png` and `INVITETOCAL_SAMPLE=/path/sample.txt` makes the app:
+Debug builds only (`#if DEBUG`), never in `build/InviteToCal.app`. Setting `INVITETOCAL_SNAPSHOT=/path/out.png` makes the app render the panel to a PNG and quit. With `INVITETOCAL_SAMPLE=/path/sample.txt` it first reads the sample with the real model, against made-up events (no calendar access, and the clipboard isn't touched); without it, the empty paste box is drawn.
 
-1. read the sample with the real model, against made-up events (no calendar access, and the clipboard isn't touched);
-2. render the main window, or the panel with `INVITETOCAL_PANEL=1`, to a PNG;
-3. quit.
-
-`INVITETOCAL_FIND=text` also opens Find Event. `INVITETOCAL_APPEARANCE=light|dark` forces the appearance. `INVITETOCAL_EDIT=1` opens the summary in edit mode, and `INVITETOCAL_EMPTY=1` shows the empty window. See [TESTING.md](TESTING.md).
+`INVITETOCAL_DETAILS=1` shows all details (⌘E). `INVITETOCAL_FIND=text` opens Find Event with that text and the first result open. `INVITETOCAL_APPEARANCE=light|dark` forces the appearance. See [TESTING.md](TESTING.md).

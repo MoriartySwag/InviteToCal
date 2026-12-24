@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3 (2026-12-24)
+
+- The paste box is now the whole app. Removed the main window (with its day view) and the menu bar item; the app has no window, Dock icon or menu bar icon.
+- Moved into the box: ⌘E shows all fields and the highlighted message; ⌘F finds, edits and deletes any event; the Moves/Deletes row picks another event or searches the calendar; ⌘[ and ⌘] step through several meetings.
+- New ⋯ menu in the box: Paste Another Message (⌘N), Find Event (⌘F), Undo, Add New Meetings To, Launch at Login, Quit (⌘Q).
+- Fixed a crash when ⌘E showed a long message: the panel grew taller than the screen and AppKit and SwiftUI kept resizing it. Details now scroll.
+
 ## 2.2 (2026-12-24)
 
 - Removed the ⌃⌥Space global hotkey.

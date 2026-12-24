@@ -2,42 +2,20 @@ import SwiftUI
 import AppKit
 import InviteCore
 
+/// No windows, no Dock icon, no menu bar item: the app is the panel opened from Spotlight.
 @main
 struct InviteToCalApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var model = AppModel.shared
-    @StateObject private var loginItem = LoginItem.shared
 
     var body: some Scene {
-        MenuBarExtra("InviteToCal", systemImage: "calendar.badge.plus") {
-            MenuBarMenu(model: model, loginItem: loginItem)
-        }
-    }
-}
-
-struct MenuBarMenu: View {
-    @ObservedObject var model: AppModel
-    @ObservedObject var loginItem: LoginItem
-
-    var body: some View {
-        Button("Paste a Message…") { QuickPanelController.shared.showPasteBox() }
-        Button("Open InviteToCal") { MainWindowController.shared.show() }
-            .keyboardShortcut("e", modifiers: .command)
-        if let u = model.lastUndo {
-            Button("Undo: \(u.summary)") { model.undo() }
-        }
-        Divider()
-        Toggle("Launch at Login", isOn: Binding(get: { loginItem.isOn }, set: { loginItem.set($0) }))
-        if let p = loginItem.problem { Text(p) }
-        Divider()
-        Button("Quit InviteToCal") { NSApp.terminate(nil) }
-            .keyboardShortcut("q", modifiers: .command)
+        // SwiftUI needs a scene; this one is never shown.
+        Settings { EmptyView() }
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// True when macOS started the app as a login item; then it stays quietly in the menu bar.
+    /// True when macOS started the app as a login item; then it waits quietly for Spotlight.
     private var launchedAtLogin = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -57,22 +35,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         LoginItem.shared.configureOnFirstRun()
         Task { await AppModel.shared.setUp() }
-
-        // First run: the main window, so the app is easy to find. At login: nothing.
-        // Any other launch (from Spotlight, Finder, Launchpad): the paste box.
-        let key = "hasLaunchedBefore"
-        if !UserDefaults.standard.bool(forKey: key) {
-            UserDefaults.standard.set(true, forKey: key)
-            MainWindowController.shared.show()
-        } else if !launchedAtLogin {
+        if !launchedAtLogin {
             QuickPanelController.shared.showPasteBox()
         }
     }
 
-    /// Opening the running app again (from Spotlight, Finder or the Dock) brings up the paste box.
+    /// Opening the running app again (from Spotlight or Finder) shows the paste box,
+    /// or brings back the panel if it is already open.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if MainWindowController.shared.isVisible && NSApp.isActive {
-            MainWindowController.shared.show()
+        if QuickPanelController.shared.isVisible {
+            NSApp.activate()
+            QuickPanelController.shared.window?.makeKeyAndOrderFront(nil)
         } else {
             QuickPanelController.shared.showPasteBox()
         }
