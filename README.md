@@ -87,7 +87,7 @@ Events the app added stay in your calendar. To find them, search Calendar for "A
 - Undoing a delete puts back a new single event with the same title, time, place, notes, link and alerts. Invitees, attachments and repeat rules are not restored.
 - Changes to a repeating event apply to that one occurrence.
 - Updating an event you were invited to (rather than organised) may only change your copy, depending on the calendar service. Attendees are not notified.
-- The box hides when you click another app. Opening it again from Spotlight starts with an empty paste box, so a meeting you had not added yet is dropped (paste it again).
+- The box hides when you click another app. Opening it again within five minutes brings back an unfinished meeting; after that you get an empty paste box (⌘N gives one at any time).
 - There is no day view any more; a clash with an existing event is shown as a line under the fields.
 - The app is signed ad hoc. After a rebuild, macOS may ask for calendar access again.
 - The login item points at `build/InviteToCal.app`. If you move the app, turn Launch at Login off and on again.

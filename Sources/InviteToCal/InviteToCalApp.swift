@@ -40,16 +40,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Opening the running app again (from Spotlight or Finder) shows the paste box,
-    /// or brings back the panel if it is already open.
+    /// Opening the running app again (from Spotlight or Finder): the unfinished meeting if it was left less
+    /// than five minutes ago, otherwise an empty paste box.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if QuickPanelController.shared.isVisible {
-            NSApp.activate()
-            QuickPanelController.shared.window?.makeKeyAndOrderFront(nil)
-        } else {
-            QuickPanelController.shared.showPasteBox()
-        }
+        QuickPanelController.shared.reopen()
         return false
+    }
+
+    /// The panel hides when another app becomes active.
+    func applicationDidResignActive(_ notification: Notification) {
+        if QuickPanelController.shared.window != nil { QuickPanelController.shared.noteHidden() }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

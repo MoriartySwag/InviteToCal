@@ -10,6 +10,12 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
 
     private var panel: QuickPanel?
     let state = PanelState()
+    /// When the panel was last hidden (Esc, done, or clicking another app).
+    private var hiddenAt: Date?
+    /// How long an unfinished meeting is kept for the next time the panel is opened.
+    static let keepFor: TimeInterval = 5 * 60
+    /// The height the content asked for; applied outside SwiftUI's layout pass.
+    private var wantedHeight: CGFloat = 0
 
     var window: NSWindow? { panel }
     var isVisible: Bool { panel?.isVisible ?? false }
@@ -75,7 +81,33 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    func close() { panel?.orderOut(nil) }
+    func close() {
+        panel?.orderOut(nil)
+        noteHidden()
+    }
+
+    func noteHidden() { hiddenAt = Date() }
+
+    /// Opening the app again (Spotlight, Finder). Within five minutes of leaving an unfinished meeting,
+    /// it comes back as it was; otherwise an empty paste box.
+    func reopen() {
+        if isVisible || (hiddenAt.map { Date().timeIntervalSince($0) < Self.keepFor } ?? false) && hasUnfinishedWork {
+            present()
+        } else {
+            showPasteBox()
+        }
+    }
+
+    /// Something the user has not finished: text in the paste box, a read in progress, a meeting not yet
+    /// added, updated or deleted, or a search.
+    var hasUnfinishedWork: Bool {
+        let model = AppModel.shared
+        switch state.mode {
+        case .paste: return !state.pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .find: return true
+        case .result: return model.reading || model.drafts.contains { $0.done == nil }
+        }
+    }
 
     private func present() {
         NSApp.activate()
@@ -90,8 +122,11 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
 
     private func makePanel() {
         guard panel == nil else { return }
-        let host = NSHostingController(rootView: QuickPanelView(model: AppModel.shared, state: state, login: LoginItem.shared))
-        host.sizingOptions = [.preferredContentSize]
+        // SwiftUI does not size the window (sizingOptions = []): letting NSHostingView resize a borderless
+        // panel from inside its own layout pass re-entered Auto Layout until the stack overflowed (⌘E crash).
+        // The content reports its height instead, and fit(height:) resizes the window afterwards.
+        let host = NSHostingController(rootView: PanelRoot(model: AppModel.shared, state: state, login: LoginItem.shared))
+        host.sizingOptions = []
         let p = QuickPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 120),
                            styleMask: [.borderless, .fullSizeContentView], backing: .buffered, defer: false)
         p.contentViewController = host
@@ -108,8 +143,18 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
         panel = p
     }
 
-    func windowDidResize(_ notification: Notification) {
-        panel?.invalidateShadow()
+    /// Resizes the panel to the content, keeping the top edge where it is. Runs on the next turn of the
+    /// main loop, never inside a layout pass.
+    func fit(height: CGFloat) {
+        wantedHeight = ceil(height)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let p = self.panel, self.wantedHeight > 0,
+                  abs(p.frame.height - self.wantedHeight) > 0.5 else { return }
+            let top = p.frame.maxY
+            p.setFrame(NSRect(x: p.frame.minX, y: top - self.wantedHeight, width: p.frame.width, height: self.wantedHeight),
+                       display: true)
+            p.invalidateShadow()
+        }
     }
 }
 
@@ -117,7 +162,7 @@ final class QuickPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
     override func cancelOperation(_ sender: Any?) {
-        if QuickPanelController.shared.state.mode == .find { QuickPanelController.shared.back() } else { orderOut(nil) }
+        if QuickPanelController.shared.state.mode == .find { QuickPanelController.shared.back() } else { QuickPanelController.shared.close() }
     }
 }
 
@@ -139,6 +184,11 @@ final class PanelState: ObservableObject {
 
     func reset() { armedDelete = false; details = false; picking = nil }
 
+    /// ⌘E.
+    func toggleDetails() {
+        withAnimation(.easeInOut(duration: 0.15)) { details.toggle() }
+    }
+
     /// One key press can reach both a field and the default button; act once.
     func debounce() -> Bool {
         guard Date().timeIntervalSince(lastAction) > 0.35 else { return false }
@@ -148,6 +198,20 @@ final class PanelState: ObservableObject {
 }
 
 // MARK: - Root
+
+/// The panel's content at its natural height, top-aligned, reporting that height to the controller.
+struct PanelRoot: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var state: PanelState
+    @ObservedObject var login: LoginItem
+
+    var body: some View {
+        QuickPanelView(model: model, state: state, login: login)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { QuickPanelController.shared.fit(height: $0) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
 
 struct QuickPanelView: View {
     @ObservedObject var model: AppModel
@@ -372,7 +436,7 @@ private struct PanelDraft<M: View>: View {
         .background {
             Group {
                 Button("") { primary() }.keyboardShortcut(.defaultAction)
-                Button("") { withAnimation(.easeInOut(duration: 0.15)) { state.details.toggle() } }
+                Button("") { state.toggleDetails() }
                     .keyboardShortcut("e", modifiers: .command)
                 Button("") { step(-1) }.keyboardShortcut("[", modifiers: .command)
                 Button("") { step(1) }.keyboardShortcut("]", modifiers: .command)

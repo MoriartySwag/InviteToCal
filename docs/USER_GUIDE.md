@@ -24,6 +24,10 @@ A line under the rows warns you when the meeting clashes with something already 
 
 After a change, the footer says what was done, with an **Undo** link.
 
+## Leaving and coming back
+
+The box hides when you click another app or press Esc. Open InviteToCal from Spotlight again within **five minutes** and an unfinished meeting is back exactly as you left it, edits included: something not yet added, updated or deleted, a message still being read, text in the paste box, or a search. After five minutes, or once everything in the message is done, you get an empty paste box. Press **⌘N** for an empty box at any time.
+
 ## Keys
 
 | Key | Action |
@@ -90,7 +94,7 @@ Hovering over ⋯ shows a problem with the model or the login item, if there is 
 
 **"Calendar access is off"**: System Settings > Privacy & Security > Calendars > turn on InviteToCal. After a rebuild of the app, macOS may ask again.
 
-**The box disappeared**: it hides when you click another app. Open InviteToCal from Spotlight again; a half-checked meeting is replaced by an empty paste box.
+**The box disappeared**: it hides when you click another app. Open InviteToCal from Spotlight again. Within five minutes, an unfinished meeting comes back as you left it; after that, or once everything is added, you get an empty paste box. **⌘N** gives an empty box at any time.
 
 **Launch at login asks for approval**: System Settings > General > Login Items > allow InviteToCal.
 

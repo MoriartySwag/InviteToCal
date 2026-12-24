@@ -100,7 +100,15 @@ INVITETOCAL_SNAPSHOT=/tmp/details.png INVITETOCAL_DETAILS=1 INVITETOCAL_SAMPLE=s
 INVITETOCAL_SNAPSHOT=/tmp/find.png INVITETOCAL_FIND=privacy .build/debug/InviteToCal
 ```
 
-Add `INVITETOCAL_APPEARANCE=light` or `=dark` to check both appearances. Sample 06 with details is the long-message case that used to crash; it should exit 0.
+Add `INVITETOCAL_APPEARANCE=light` or `=dark` to check both appearances. Regression runs for the ⌘E crash; each should exit 0:
+
+```bash
+INVITETOCAL_SNAPSHOT=/tmp/t.png INVITETOCAL_TOGGLE=9 INVITETOCAL_SAMPLE=samples/16-week-schedule.txt .build/debug/InviteToCal
+INVITETOCAL_SNAPSHOT=/tmp/t.png INVITETOCAL_TOP=250 INVITETOCAL_TOGGLE=5 INVITETOCAL_SAMPLE=samples/01-forwarded-with-link.txt .build/debug/InviteToCal
+INVITETOCAL_SNAPSHOT=/tmp/t.png INVITETOCAL_DETAILS=1 INVITETOCAL_SAMPLE=samples/06-agenda-with-times.txt .build/debug/InviteToCal
+```
+
+`INVITETOCAL_REOPEN=1` closes and reopens the panel after reading; the snapshot should still show the meeting.
 
 These read the sample with the real model against made-up events (in `DebugSnapshot.swift`), render the panel to a PNG and quit. They need no calendar access and don't touch the clipboard. The panel appears briefly.
 
@@ -112,9 +120,10 @@ The EventKit calls (add, update, delete, undo, search) are not run automatically
 2. Paste a reschedule naming that event (edit sample 07's title and date to match). It appears next to **Moves**; the menu lists other matches and **Search Calendar…**. Return: Calendar shows the new time. **Undo**: the old time is back.
 3. Paste a cancellation for it. The first Return says "Press again to delete", the second deletes. **Undo**: it is back.
 4. ⌘F: search part of the title, change the end time, **Update Event**. **Delete Event** (twice) works there too. Esc goes back.
-5. ⌘E shows all fields and the highlighted message; ⌘E again hides them. Esc closes.
-6. ⌘Q, then open the app from Spotlight: the paste box opens. Log out and in: nothing appears until you open it from Spotlight.
-7. ⋯ > Launch at Login toggles. Check System Settings > General > Login Items. ⋯ > Add New Meetings To changes the calendar.
+5. ⌘E shows all fields and the highlighted message; ⌘E again hides them. Press it quickly several times: no crash. Esc closes.
+6. Read a message, change the title, click another app. Open InviteToCal from Spotlight: the same meeting with the changed title. Leave it for over five minutes: an empty paste box. After adding everything: an empty paste box straight away.
+7. ⌘Q, then open the app from Spotlight: the paste box opens. Log out and in: nothing appears until you open it from Spotlight.
+8. ⋯ > Launch at Login toggles. Check System Settings > General > Login Items. ⋯ > Add New Meetings To changes the calendar.
 
 ## Not covered automatically
 

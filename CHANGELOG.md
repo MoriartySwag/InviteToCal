@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4 (2026-12-24)
+
+- Fixed: ⌘E (all details) could crash the app and make the box vanish. SwiftUI no longer resizes the window from inside its own layout; the panel resizes itself afterwards.
+- Leaving an unfinished meeting and opening InviteToCal again within five minutes brings it back as it was. After five minutes, or once everything is done, it opens an empty paste box.
+
 ## 2.3 (2026-12-24)
 
 - The paste box is now the whole app. Removed the main window (with its day view) and the menu bar item; the app has no window, Dock icon or menu bar icon.

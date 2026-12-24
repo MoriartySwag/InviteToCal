@@ -9,6 +9,9 @@ import InviteCore
 ///   INVITETOCAL_SAMPLE=/path/sample.txt  message to read (omit for the empty paste box)
 ///   INVITETOCAL_DETAILS=1                show all details (⌘E)
 ///   INVITETOCAL_FIND=text                Find Event with this text, first result opened
+///   INVITETOCAL_TOGGLE=n                 press ⌘E n times (animated, like the key)
+///   INVITETOCAL_TOP=points               move the panel's top edge this high above the screen bottom
+///   INVITETOCAL_REOPEN=1                 close and reopen the panel after reading
 ///   INVITETOCAL_APPEARANCE=light|dark
 enum DebugSnapshot {
     static var output: String? { env("INVITETOCAL_SNAPSHOT") }
@@ -34,6 +37,23 @@ enum DebugSnapshot {
             try? await Task.sleep(for: .milliseconds(300))
             while model.reading { try? await Task.sleep(for: .milliseconds(200)) }
             if env("INVITETOCAL_DETAILS") != nil { panel.state.details = true }
+            if env("INVITETOCAL_REOPEN") != nil {
+                // Close, then open again as Spotlight would: the unfinished meeting should come back.
+                panel.close()
+                try? await Task.sleep(for: .milliseconds(300))
+                panel.reopen()
+            }
+            if let y = env("INVITETOCAL_TOP").flatMap(Double.init), let w = panel.window {
+                // Moves the panel's top edge to this height above the bottom of the screen, as a drag would.
+                w.setFrameTopLeftPoint(NSPoint(x: w.frame.minX, y: (w.screen?.visibleFrame.minY ?? 0) + y))
+            }
+            if let n = env("INVITETOCAL_TOGGLE").flatMap(Int.init) {
+                // Presses ⌘E n times, as the key does, with the panel on screen.
+                for _ in 0..<n {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    panel.state.toggleDetails()
+                }
+            }
         } else {
             panel.showPasteBox()
         }
