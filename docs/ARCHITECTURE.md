@@ -1,0 +1,196 @@
+# Architecture
+
+## Overview
+
+```
+ clipboard / pasted text
+          │
+          ▼
+ MessageText.clean ── strips "[24/12/2026, 10:12] Name: " prefixes, keeps the last timestamp
+          │
+          ▼
+ InviteReader ── LanguageModelSession (on-device, greedy) → RawRead (hand-written Generable)
+          │
+          ▼
+ Checks.apply ── type override, grounding, merging, titles, end times → ReadResult
+          │
+          ▼
+ MeetingDraft (one per meeting, editable) ── AppModel ── EventMatcher / Clash / Slot
+          │
+          ▼
+ CalendarStore (EventKit) ── add (tagged) / update / delete → UndoRecord
+```
+
+Three Swift targets share one library:
+
+| Target | What it is |
+|---|---|
+| `InviteCore` | Everything that is not UI: reading, parsing, checks, matching, EventKit wrapper |
+| `InviteToCal` | The app: menu bar, hotkey panel, main window |
+| `reader-eval` | Runs `samples/*.txt` through the model and compares with `*.expected.json` |
+| `core-check` | Checks the pure logic without the model or calendar |
+
+## Why the schema is written by hand
+
+Foundation Models normally uses macros:
+
+```swift
+@Generable struct Meeting {
+    @Guide(description: "...") var title: String
+}
+```
+
+`@Generable` and `@Guide` are Swift macros. Their compiler plugin (FoundationModelsMacros) ships with Xcode, not with the Command Line Tools, so on this Mac they do not compile. The same goes for `@Observable` and `#Preview`. This is why the app uses `ObservableObject` with `@Published`.
+
+`Generable` itself is an ordinary protocol, so `Schema.swift` conforms to it directly. Each type provides three things:
+
+1. `static var generationSchema`: a `GenerationSchema` built from `GenerationSchema.Property` values. Each has a name, a description the model reads, a type, and optional guides. `messageType` uses `.anyOf(["invite", "reschedule", "cancellation", "other"])`, so the model can only answer one of those four.
+2. `init(_ content: GeneratedContent)`: reads each property back with `content.value(String.self, forProperty:)`. Missing strings become `""` rather than failing the whole answer.
+3. `var generatedContent`: the reverse, so the type can be shown to the model as an example or written to a transcript.
+
+The macro would generate the same three members. Writing them by hand costs about 80 lines and gains two things: no Xcode dependency, and the descriptions sit in one table (`RawMeeting.fields`), where they are easy to tune.
+
+### Schema shape
+
+```
+RawRead
+  messageType   "invite" | "reschedule" | "cancellation" | "other"
+  meetings      [RawMeeting]
+
+RawMeeting (all String, all copied from the message, empty when not given)
+  title, dateText, startText, endText,
+  oldDateText, oldStartText,          reschedules only
+  venue, link, meetingID, passcode, organiser, participants, agenda
+```
+
+The model generates properties in schema order, so `messageType` comes first. Deciding "this is a cancellation" before writing any meeting steers the rest of the answer, and it is the field that fixed "cancellations become new meetings".
+
+Every text field asks the model to **copy** text as written ("3.30pm", "Wednesday, December 30"), not to convert it. Small models are unreliable at weekday arithmetic and 12/24-hour conversion. Copying is easy for them, and Swift does the conversion deterministically:
+
+- `DateResolver`: relative words, then `dd/mm/yyyy` (Indian order), then `NSDataDetector` re-anchored to the reference day. A bare weekday means the next one; a month and day without a year that is more than a week past means next year.
+- `TimeParser`: `3.30pm`, `12 PM`, `1530 hrs`, `15:30`, `12 noon`, and the bare start of a range ("3 to 4 pm"). Without am/pm, 8–11 is morning, 12 is noon and 1–7 is afternoon, unless the end of the range says otherwise.
+
+Copying also makes the checks below possible: copied text can be looked for in the message.
+
+The reference day for "today" and "tomorrow" is the last WhatsApp timestamp in the message, if it is within the last 30 days, otherwise today. So a message copied the next morning still means the right day.
+
+## The code checks (`Checks.swift`)
+
+`Checks.apply(raw, message:, today:)` is a pure function. `core-check` tests it with fixed model answers; `reader-eval` tests it with real ones. It runs these steps in order, and every change it makes is added to `notes` (shown in the app as "What the checks changed").
+
+### 1. Message type
+
+The model's `messageType` becomes `new`, `reschedule`, `cancel` or `none`. Clear wording then overrides it, because a missed cancellation is the costliest mistake:
+
+- reschedule words: postponed, rescheduled, preponed, deferred, moved/shifted/changed to, revised date, new date
+- cancel words: stands cancelled, is/has been cancelled, called off, will not be held
+
+Reschedule words win over cancel words, since "cancelled and rescheduled to…" is a move. `none` returns no meetings at all, whatever the model listed.
+
+### 2. Grounding: is it really in the message?
+
+For each meeting:
+
+- **Date.** `dateText` is resolved to a calendar date. It is kept if the copied text appears in the message (comparing letters and digits only), or if the message states the same calendar date some other way. To find those, `DateResolver.mentioned` collects every date in the message. Bare times are ignored, because `NSDataDetector` reports "5 pm" as today's date.
+- **Start time.** `startText` is parsed. It is kept only if `TimeParser.mentioned(in: message)` contains that time. A time written without am/pm counts both ways here, since this check is about whether a time was written at all, not which half of the day.
+- **New meetings** without a grounded date **or** start time are dropped, with a note ("Skipped "Coffee": the time "5 pm" is not in the message"). This is what stops casual chat from producing meetings with invented times.
+- **Reschedules** fill gaps from each other:
+  - one date in the message and two times ("today's 4 pm call is moved to 5:30 pm") puts both slots on that date;
+  - a new time without a new date keeps the old date;
+  - a single date and time with no "old" slot is the slot being moved, and the new one is unknown ("postponed, new date to follow");
+  - an identical old and new slot means the new one is unknown.
+- **Other fields.**
+  - Venue, passcode and organiser must appear in the message, or they are cleared.
+  - The link must be a web address that appears in the message, so "same Teams link" is cleared.
+  - Meeting ID digits must appear.
+  - Each participant name must appear; the others are dropped.
+  - A venue that is a Teams time-zone label ("(UTC+05:30) Chennai, Kolkata, …") is cleared.
+
+If the type is reschedule or cancel and the model returned no meeting, one is built from the dates and times written in the message, in order: first is the old slot, second the new.
+
+### 3. End times
+
+No end time means start + 1 hour, with `endGuessed = true` so the UI can say so. An end before the start ("11 – 1") moves to the afternoon if that fits; otherwise it falls back to 1 hour.
+
+### 4. Merging
+
+Meetings of the same kind on the same date are merged when:
+
+- they have the same start (and old start), or
+- one starts inside another's time, or
+- the message has an "Agenda" / "Programme" heading, and one meeting's time is written below it while the other's is above.
+
+A merged meeting keeps the stronger title. The other titles go into its agenda, it takes the widest end time, and it fills empty fields from the others. This is what fixed "an invite with four agenda items became four meetings". Two real meetings in one message stay separate because their times differ and do not overlap.
+
+### 5. Titles
+
+First, dates, times and "today's" are removed from titles ("4 pm call with Northwind" becomes "Call with Northwind"), and the first letter is capitalised.
+
+A title is **weak** if it is empty, or if nothing is left once month and weekday names, numbers and filler words ("meeting", "on", "at", "invite", "sir", …) are removed. So "Meeting on 12/01/2027" is weak, and "Meeting with Acme.AI" is not.
+
+A weak title is replaced, in order of preference, by:
+
+1. for several meetings, the line holding that meeting's time, minus the date and time;
+2. a `Subject:` / `Sub:` / `Topic:` / `Title:` line;
+3. the first line that is not a greeting ("Dear all"), a label line ("Venue: …", "Date: …"), a link, or itself weak.
+
+### 6. Single meeting extras
+
+With exactly one meeting, a missed meeting link (Google Meet, Zoom, Teams, Webex and similar), "Meeting ID: …" or "Passcode: …" is picked up from the text.
+
+## Calendar layer
+
+`CalendarStore` wraps `EKEventStore`. It needs full calendar access (`NSCalendarsFullAccessUsageDescription`).
+
+- **Tag.** `add` appends "Added by InviteToCal" to the notes (`Tag.add`, added once only) and a 15-minute alert.
+- **Snapshots.** Events are read into `EventSnapshot`, a plain struct, so the matching and clash logic can be tested without EventKit. An occurrence's id is `eventIdentifier@start`, because repeating events share one `eventIdentifier`. `find` locates the exact occurrence again before changing it.
+- **Matching** (`EventMatcher.candidates`). Searches from 7 days before to 60 days after the date in the message (or today), and skips all-day events. The score:
+
+  | Part | Points |
+  |---|---|
+  | title similarity × 50 | up to 50 |
+  | same day | +30 |
+  | 1–2 days away | +12 |
+  | 3–7 days away | +5 |
+  | same start time | +15 |
+  | within 30 min | +6 |
+  | tagged "Added by InviteToCal" | +10 |
+
+  Title similarity is the share of significant words in common, out of the shorter title. Stopwords like "meeting" and "call" are ignored; a plural "s" is dropped; words that share their first five letters count as the same. An event needs a similarity of at least 0.25, or the exact date and time, to be offered at all. The top five are shown.
+- **Reschedule slot** (`Slot.rescheduled`). The message's new date and time, with anything missing taken from the existing event: day, time, length.
+- **Clash** (`Clash.find`). Timed events that overlap. Touching edges do not count. The event being moved is ignored.
+- **Undo.** Every change returns an `UndoRecord` holding a snapshot:
+  - *added*: undo removes the event.
+  - *updated*: undo restores the old title, times, venue and link.
+  - *deleted*: EventKit cannot undelete, so undo saves a new event with the same details and alerts. Attendees and repeat rules are lost; the user guide says so.
+
+## App structure
+
+- `AppModel` (`ObservableObject`, a single shared instance): the pasted message, the `MeetingDraft`s, the calendar list, the day shown, Find Event state, the status line and the last `UndoRecord`. It also caches one day of events per date, and clears the cache on `EKEventStoreChanged`.
+- `MeetingDraft` (`ObservableObject`): one meeting being edited. It keeps the original `ReadMeeting`, including the copied text used for highlighting, plus the matches and the chosen target event. It tracks whether the user has moved the slot, so picking another target doesn't overwrite their edit.
+- **Main window** (`MainWindow`): an `NSWindow` with an `NSHostingController`, set to `sceneBridgingOptions = [.toolbars, .title]` so the SwiftUI toolbar and `.searchable` work. It is AppKit-managed so the panel and menu can open it from anywhere. The app is `LSUIElement`, switching to `.regular` (Dock icon) while this window is open.
+  - `MessagePane` finds each copied string in the original message (`MessageText.locate`, ignoring case and runs of spaces) and colours it in an `AttributedString`.
+  - `DraftForm` holds the editable fields, matches and actions.
+  - `DayView` / `DayCanvas` is a 24-hour grid. Overlapping items, including the proposed slot, are placed in side-by-side columns.
+  - `FindEventPane` is the search results and the event editor.
+- **Panel** (`QuickPanel`): a floating `NSPanel` that hides when the app is deactivated. It shows a compact form over the same `AppModel`, so ⌘E simply opens the window on the same drafts. Return is the default button; deletion goes through a confirmation dialog.
+- **Hotkey** (`HotKey`): Carbon `RegisterEventHotKey` for ⌃⌥Space with an application event handler. Unlike an event tap, this needs no Accessibility or Input Monitoring permission. If registration fails, the menu says so.
+- **Spotlight.** `applicationShouldHandleReopen` opens the panel, so launching the running app from Spotlight works as a shortcut. Real Spotlight actions need App Intents. Those require `appintentsmetadataprocessor` at build time, which ships only with Xcode.
+- **Launch at login** (`LoginItem`): `SMAppService.mainApp`. It is registered on first run and toggled from the menu.
+
+## On-device model notes
+
+- `GenerationOptions(samplingMode: .greedy)`, so the same message gives the same answer. That keeps the eval stable.
+- The instructions and schema descriptions are kept short to leave room for long messages in the model's small context window. A too-long message gives a plain-words error.
+- A failed call is retried once after 0.7 s, except for context-size, guardrail and language errors. On an 8 GB Mac the model occasionally fails briefly when memory is tight.
+- `prewarm()` runs at launch, but not while a read is in progress.
+
+## Debug snapshot mode
+
+Debug builds only (`#if DEBUG`), never in `build/InviteToCal.app`. Setting `INVITETOCAL_SNAPSHOT=/path/out.png` and `INVITETOCAL_SAMPLE=/path/sample.txt` makes the app:
+
+1. read the sample with the real model, against made-up events (no calendar access, and the clipboard isn't touched);
+2. render the main window, or the panel with `INVITETOCAL_PANEL=1`, to a PNG;
+3. quit.
+
+`INVITETOCAL_FIND=text` also opens Find Event. See [TESTING.md](TESTING.md).

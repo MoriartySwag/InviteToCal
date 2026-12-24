@@ -141,7 +141,6 @@ struct MainWindow: View {
                 Spacer()
                 if let u = model.lastUndo {
                     Button("Undo") { model.undo() }
-                        .keyboardShortcut("z", modifiers: .command)
                         .help("Undo: \(u.summary)")
                 }
             }

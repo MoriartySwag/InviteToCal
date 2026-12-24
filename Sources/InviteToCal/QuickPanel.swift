@@ -143,7 +143,6 @@ struct QuickPanelView: View {
                 .help("⌘E")
             if model.lastUndo != nil {
                 Button("Undo") { model.undo() }
-                    .keyboardShortcut("z", modifiers: .command)
             }
             Spacer()
             Button("Close") { QuickPanelController.shared.close() }

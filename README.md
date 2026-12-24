@@ -1,14 +1,18 @@
 # InviteToCal
 
-A small macOS app. Paste a meeting message copied from WhatsApp, review what it found, and add it to your Mac calendar.
+A small macOS menu bar app. Copy a work meeting message from WhatsApp, press **⌃⌥Space**, check what it found, press **Return**. The meeting is in your calendar.
 
-Reading is done on your Mac by Apple's on-device model (Apple Foundation Models). Nothing is sent to a server.
+It also handles messages that move or cancel a meeting: it finds the event you already have, shows the old and new time, and updates or deletes it when you say so.
+
+- Reading is done by Apple's on-device model (Foundation Models). Nothing leaves the Mac.
+- Nothing is saved until you click Add, Update or Delete. Every change can be undone.
+- Every event the app creates has the line "Added by InviteToCal" in its notes.
 
 ## Requirements
 
-- macOS 26 or later, on Apple silicon
-- Apple Intelligence turned on, with the on-device model downloaded (check with `fm models`)
-- Swift toolchain (Command Line Tools is enough)
+- macOS 26 or later on Apple silicon (built and tested on macOS 27.4, M2, 8 GB)
+- Apple Intelligence turned on, with the on-device model downloaded. `fm models` should list `system (AFM 3 Core)`.
+- Swift toolchain. The Command Line Tools are enough; Xcode is not needed.
 
 ## Build and run
 
@@ -17,53 +21,72 @@ Reading is done on your Mac by Apple's on-device model (Apple Foundation Models)
 open build/InviteToCal.app
 ```
 
-The first time you add an invite, macOS asks for calendar access. Allow it.
+On first run:
 
-## How it works
+1. The main window opens, and a calendar icon appears in the menu bar.
+2. macOS asks for calendar access. Allow it.
+3. The app registers itself to launch at login. Turn this off in the menu bar menu if you prefer.
 
-1. The model reads the message and returns each meeting's title, the date as written, times, venue, link, and notes.
-2. The date is converted to a calendar date in Swift (`DateResolver`), so the model doesn't do weekday maths.
-3. A meeting is kept only if its date text really appears in the message. This stops the model inventing meetings from chit-chat.
-4. You check and edit each meeting, then add it to the calendar you pick.
+After that, the app lives in the menu bar. See [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+
+## Ways in
+
+| How | What happens |
+|---|---|
+| ⌃⌥Space anywhere | Small panel reads the clipboard at once |
+| ⌘Space, type "InviteToCal", Return | Same panel (opening the running app again) |
+| Menu bar icon > Add from Clipboard | Same panel |
+| Menu bar icon > Open InviteToCal, or ⌘E in the panel | Main window: highlighted message, all fields, day view, Find Event |
+
+## Tests
+
+```bash
+swift run core-check     # 65 checks of dates, times, code checks, matching, clashes (no model, no calendar)
+swift run reader-eval    # 16 sample messages through the on-device model, compared with expected results
+```
+
+Details in [docs/TESTING.md](docs/TESTING.md).
 
 ## Project layout
 
 ```
-Sources/InviteToCal/
-  InviteToCalApp.swift   app entry point
-  ContentView.swift      window and meeting cards
-  InviteModel.swift      state, calendar access, saving events
-Sources/InviteCore/      shared by the app and the test tools
-  InviteReader.swift     the on-device model call
-  Schema.swift           hand-written Generable output schema
-  Checks.swift           code checks on the model's answer
-  DateResolver.swift     "Wednesday, December 30" -> 2026-12-30
-  TimeParser.swift       "3.30pm", "1530 hrs" -> 15:30
-  MessageText.swift      WhatsApp prefixes, text matching
-Sources/reader-eval/     runs samples against expected results
-Sources/core-check/      fast checks of the pure logic
-Resources/Info.plist     bundle settings (calendar usage text)
-samples/                 WhatsApp-style messages for testing
-build-app.sh             builds build/InviteToCal.app
+Sources/InviteCore/        shared by the app and the test tools; no UI
+  InviteReader.swift       the on-device model call, with one retry
+  Schema.swift             hand-written Generable output schema (no macros)
+  Checks.swift             code checks on the model's answer
+  DateResolver.swift       "Wednesday, December 30", "25/12/2026", "tomorrow" -> 2026-12-30
+  TimeParser.swift         "3.30pm", "1530 hrs", "10 to 11 am" -> 15:30
+  MessageText.swift        WhatsApp prefixes, text matching, links
+  Meeting.swift            output types
+  EventMatching.swift      tag, matching existing events, clashes, reschedule slots
+  CalendarStore.swift      EventKit: add, update, delete, undo, search
+Sources/InviteToCal/       the app (SwiftUI + a little AppKit)
+Sources/reader-eval/       sample runner
+Sources/core-check/        logic checks
+samples/                   16 messages with .expected.json files
+docs/                      user guide, architecture, testing
+Resources/Info.plist       bundle settings
+build-app.sh               builds build/InviteToCal.app with an ad-hoc signature
 ```
 
-The output schema is written by hand rather than with `@Generable`, because the macro plugin ships only with full Xcode.
-
-## Test with the samples
-
-```bash
-swift run core-check     # pure logic: dates, times, the code checks (no model)
-swift run reader-eval    # every samples/*.txt through the model, compared with samples/*.expected.json
-```
-
-`reader-eval --raw` also prints the model's answer before the checks. `reader-eval 07 cancel` runs only matching samples.
+How it works, and why the schema is written by hand: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Uninstall
 
-Delete the app (`build/InviteToCal.app`) and this folder. Calendar events it added stay in Calendar; delete them there if you want them gone.
+1. Menu bar icon > turn off **Launch at Login** (or remove it in System Settings > General > Login Items).
+2. Menu bar icon > **Quit InviteToCal**.
+3. Delete this folder.
+
+Events the app added stay in your calendar. To find them, search Calendar for "Added by InviteToCal".
 
 ## Known limits
 
-- Meetings with no written date are skipped, because the app needs a date.
-- "Thursday" on a Thursday means the following Thursday.
-- The model can still get titles or venues slightly wrong, so check each card before adding.
+- A new meeting needs a written date and start time. Without both, it is skipped and the app says why.
+- English work messages only.
+- Undoing a delete puts back a new single event with the same title, time, place, notes, link and alerts. Invitees, attachments and repeat rules are not restored.
+- Changes to a repeating event apply to that one occurrence.
+- Updating an event you were invited to (rather than organised) may only change your copy, depending on the calendar service. Attendees are not notified.
+- The panel and the main window share one message. Opening the panel replaces what is in the window.
+- The app is signed ad hoc. After a rebuild, macOS may ask for calendar access again.
+- The login item points at `build/InviteToCal.app`. If you move the app, turn Launch at Login off and on again.
+- A Spotlight keyword or action would need App Intents, whose build step comes only with Xcode. Opening the app from Spotlight brings up the panel instead.

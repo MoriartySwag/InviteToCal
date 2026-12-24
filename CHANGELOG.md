@@ -1,0 +1,49 @@
+# Changelog
+
+## 2.0 (2026-12-24)
+
+### Reader
+
+- Each message is classified as a new meeting, reschedule, cancellation or not a meeting. Clear wording ("stands cancelled", "postponed to") overrides the model.
+- New fields: end time, old date and time (reschedules), meeting ID, passcode, organiser, participants and agenda, alongside title, date, start, venue and link.
+- The model copies text as written. Dates and times are converted in Swift (`DateResolver`, new `TimeParser`).
+- Code checks:
+  - the date and start time must be written in the message;
+  - venue, link, ID, passcode and names must appear in it;
+  - meetings at the same time, or listed under an agenda, are merged;
+  - weak titles ("Meeting on 12/01/2027") fall back to the Subject/Topic line or first meaningful line;
+  - a missing end time means one hour.
+- "Today" and "tomorrow" count from the WhatsApp timestamp when there is one.
+- A failed model call is retried once.
+- Fixed: cancellations and postponements became new meetings; casual chat produced meetings with invented times; an invite with an agenda list became one meeting per item; weak titles.
+
+### Calendar
+
+- Events the app creates are tagged "Added by InviteToCal" in their notes.
+- Reschedules and cancellations find the existing event: similar title, near the date in the message (7 days before to 60 days after), with tagged events preferred.
+- Update and delete, both with Undo. Delete asks for confirmation.
+- Clash detection.
+
+### Main window
+
+- The message is shown with the title, date and time, venue and earlier slot highlighted where the model found them.
+- Every field is editable, with native date and time pickers.
+- Day view with existing events in grey and the meeting dashed. It updates live, shows overlaps side by side, labels clashes, and shows the old slot faded for reschedules.
+- Toolbar with model status, a calendar menu with colours, and Find Event to edit or delete any event.
+
+### Menu bar and panel
+
+- Menu bar app. The Dock icon shows only while the main window is open.
+- ⌃⌥Space opens a floating panel that reads the clipboard at once. Tab moves through fields, Return adds or updates, ⌘E opens the main window, Esc closes.
+- Opening the app from Spotlight also opens the panel.
+- Launch at login, on by default, with a toggle in the menu.
+
+### Development
+
+- New `InviteCore` library shared by the app and two tools: `reader-eval` (16 samples with expected results) and `core-check` (65 logic checks).
+- Debug-only UI snapshot mode.
+- Docs: user guide, architecture and testing.
+
+## 1.0
+
+- Paste a WhatsApp meeting message. The on-device model reads the title, date, times, venue, link and notes. Review and add to Calendar.
