@@ -1,0 +1,10 @@
+[23/12/2026, 18:40] Neha (Projects): Dear all,
+Workshop on open API onboarding for line departments is scheduled on Monday, 28 December 2026 from 10:00 AM to 12:30 PM in Room 311.
+
+Agenda
+10:00 – 10:15  Welcome and introduction
+10:15 – 11:00  Demo of the API portal
+11:00 – 11:45  Hands-on session
+11:45 – 12:30  Q&A and next steps
+
+Link for those joining online: https://meet.google.com/xyz-abcd-efg

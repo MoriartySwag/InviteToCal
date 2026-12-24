@@ -1,0 +1,3 @@
+{ "kind": "reschedule",
+  "meetings": [ { "title": ["privacy"], "date": "2027-01-04", "start": "15:00",
+                  "oldDate": "2026-12-28", "oldStart": "15:00" } ] }

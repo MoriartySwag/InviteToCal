@@ -1,0 +1,3 @@
+{ "kind": "reschedule",
+  "meetings": [ { "title": ["northwind"], "date": "2026-12-24", "start": "17:30",
+                  "oldDate": "2026-12-24", "oldStart": "16:00" } ] }

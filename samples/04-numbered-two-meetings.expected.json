@@ -1,0 +1,3 @@
+{ "kind": "new",
+  "meetings": [ { "title": ["kickoff"], "date": "2026-12-25", "start": "10:00", "end": "11:00", "meetingID": "123 456 789" },
+                { "title": ["budget"], "date": "2026-12-25", "start": "16:00", "end": "17:00", "venue": ["conference room 2"] } ] }

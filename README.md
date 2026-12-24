@@ -33,8 +33,15 @@ Sources/InviteToCal/
   InviteToCalApp.swift   app entry point
   ContentView.swift      window and meeting cards
   InviteModel.swift      state, calendar access, saving events
-  InviteReader.swift     the on-device model call and output schema
+Sources/InviteCore/      shared by the app and the test tools
+  InviteReader.swift     the on-device model call
+  Schema.swift           hand-written Generable output schema
+  Checks.swift           code checks on the model's answer
   DateResolver.swift     "Wednesday, December 30" -> 2026-12-30
+  TimeParser.swift       "3.30pm", "1530 hrs" -> 15:30
+  MessageText.swift      WhatsApp prefixes, text matching
+Sources/reader-eval/     runs samples against expected results
+Sources/core-check/      fast checks of the pure logic
 Resources/Info.plist     bundle settings (calendar usage text)
 samples/                 WhatsApp-style messages for testing
 build-app.sh             builds build/InviteToCal.app
@@ -44,14 +51,12 @@ The output schema is written by hand rather than with `@Generable`, because the 
 
 ## Test with the samples
 
-Paste the files in `samples/` into the app, or run the reader on them. Expected results:
+```bash
+swift run core-check     # pure logic: dates, times, the code checks (no model)
+swift run reader-eval    # every samples/*.txt through the model, compared with samples/*.expected.json
+```
 
-| File | Expected |
-|---|---|
-| 01-forwarded-with-link | one meeting, 30 Dec 2026, 12:00–13:00, with venue and link |
-| 02-chat-request-with-names | one meeting, tomorrow, 15:30; names in notes |
-| 03-not-an-invite | no meetings |
-| 04-numbered-two-meetings | two meetings, 25 Dec 2026 |
+`reader-eval --raw` also prints the model's answer before the checks. `reader-eval 07 cancel` runs only matching samples.
 
 ## Uninstall
 

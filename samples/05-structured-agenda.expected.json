@@ -1,0 +1,3 @@
+{ "kind": "new",
+  "meetings": [ { "title": ["data centre"], "date": "2027-01-05", "start": "11:00", "end": "13:00",
+                  "venue": ["conference hall"], "participants": ["arvind mehta"] } ] }

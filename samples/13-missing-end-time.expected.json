@@ -1,0 +1,4 @@
+{ "kind": "new",
+  "meetings": [ { "title": ["contoso"], "date": "2026-12-28", "start": "14:30", "end": "15:30",
+                  "venue": ["room 201"], "link": "https://zoom.us/j/84522319087",
+                  "meetingID": "845 2231 9087", "passcode": "4321" } ] }

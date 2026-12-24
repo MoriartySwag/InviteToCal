@@ -1,0 +1,4 @@
+Schedule for next week:
+- Mon 28 Dec, 10:00-11:00: Standup with vendor team (Teams)
+- Tue 29 Dec, 15:00: Security review with the audit team, Room 4
+- Wed 30 Dec, 11 am to 12 noon: UX walkthrough of document wallet app
