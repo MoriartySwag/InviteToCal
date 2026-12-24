@@ -24,8 +24,22 @@ public enum InviteReader {
         return Checks.apply(raw, message: message, today: today)
     }
 
-    /// The model's answer before the checks.
+    /// The model's answer before the checks. A failed call is tried once more after a short pause,
+    /// because the on-device model sometimes fails briefly when the Mac is short of memory.
     public static func readRaw(_ message: String, today: Date = .now) async throws -> RawRead {
+        do {
+            return try await attempt(message, today: today)
+        } catch let e as LanguageModelSession.GenerationError {
+            switch e {
+            case .exceededContextWindowSize, .guardrailViolation, .unsupportedLanguageOrLocale: throw e
+            default: break
+            }
+        } catch {}
+        try await Task.sleep(for: .milliseconds(700))
+        return try await attempt(message, today: today)
+    }
+
+    private static func attempt(_ message: String, today: Date) async throws -> RawRead {
         let cleaned = MessageText.clean(message)
         let ref = MessageText.referenceDay(stamp: cleaned.lastStamp, today: today)
         let session = LanguageModelSession(instructions: instructions(today: ref))

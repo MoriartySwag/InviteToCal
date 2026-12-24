@@ -55,7 +55,7 @@ final class AppModel: ObservableObject {
     // MARK: Setup
 
     func setUp() async {
-        if modelProblem == nil { InviteReader.prewarm() }
+        if modelProblem == nil && !reading { InviteReader.prewarm() }
         guard !accessAsked else { return }
         accessAsked = true
         hasAccess = await calendar.requestAccess()
@@ -184,6 +184,7 @@ final class AppModel: ObservableObject {
     // MARK: Changes
 
     func add(_ d: MeetingDraft) {
+        guard d.done == nil else { return }
         do {
             let rec = try calendar.add(d.eventDraft, calendarID: calendarID)
             d.done = rec
@@ -197,6 +198,7 @@ final class AppModel: ObservableObject {
     }
 
     func update(_ d: MeetingDraft) {
+        guard d.done == nil else { return }
         guard let target = d.target else { status = "Pick the event to update first."; return }
         var draft = d.eventDraft
         // A reschedule changes when and where; it keeps the event's own notes and link unless new ones were given.
@@ -219,15 +221,20 @@ final class AppModel: ObservableObject {
     func confirmDelete() {
         guard let p = pendingDelete else { return }
         pendingDelete = nil
+        delete(p.event, for: p.draft)
+    }
+
+    /// Deletes after the user has confirmed.
+    func delete(_ event: EventSnapshot, for d: MeetingDraft?) {
         do {
-            let rec = try calendar.delete(p.event)
-            p.draft?.done = rec
+            let rec = try calendar.delete(event)
+            d?.done = rec
             lastUndo = rec
-            if editor?.event.id == p.event.id { editor = nil }
-            status = "Deleted “\(p.event.title)” (\(Fmt.slot(p.event.start, p.event.end)))."
+            if editor?.event.id == event.id { editor = nil }
+            status = "Deleted “\(event.title)” (\(Fmt.slot(event.start, event.end)))."
             calendarChanged()
         } catch {
-            status = "Could not delete “\(p.event.title)”: \(error.localizedDescription)"
+            status = "Could not delete “\(event.title)”: \(error.localizedDescription)"
         }
     }
 

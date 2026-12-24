@@ -27,12 +27,7 @@ struct MainWindow: View {
                 Text("\(Fmt.slot(p.event.start, p.event.end)) in \(p.event.calendarTitle). You can undo this right after.")
             }
         }
-        .task {
-            #if DEBUG
-            if DebugSnapshot.output != nil { await DebugSnapshot.run(model); return }
-            #endif
-            await model.setUp()
-        }
+        .task { await model.setUp() }
     }
 
     private var deleteTitle: String {

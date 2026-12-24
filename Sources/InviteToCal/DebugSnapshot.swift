@@ -8,18 +8,30 @@ import InviteCore
 enum DebugSnapshot {
     static var output: String? { ProcessInfo.processInfo.environment["INVITETOCAL_SNAPSHOT"] }
 
+    /// INVITETOCAL_PANEL=1 snapshots the hotkey panel instead of the main window.
+    static var panel: Bool { ProcessInfo.processInfo.environment["INVITETOCAL_PANEL"] != nil }
+
     @MainActor
     static func run(_ model: AppModel) async {
         guard let out = output, let sample = ProcessInfo.processInfo.environment["INVITETOCAL_SAMPLE"],
-              let text = try? String(contentsOfFile: sample, encoding: .utf8) else { return }
+              let text = try? String(contentsOfFile: sample, encoding: .utf8) else { exit(2) }
         model.accessAsked = true
         model.hasAccess = false
         model.calendars = [CalendarInfo(id: "work", title: "Work", color: RGB(r: 0.2, g: 0.5, b: 0.9), source: "iCloud"),
                            CalendarInfo(id: "home", title: "Home", color: RGB(r: 0.9, g: 0.6, b: 0.1), source: "iCloud")]
         model.calendarID = "work"
         model.fakeEvents = fakeEvents()
-        model.pasted = text
-        await model.read()
+        if panel {
+            // Uses the sample text, not the real clipboard.
+            QuickPanelController.shared.show(text: text)
+            while model.reading || model.drafts.isEmpty && model.status.hasPrefix("Reading") { try? await Task.sleep(for: .milliseconds(200)) }
+            try? await Task.sleep(for: .seconds(0.5))
+            while model.reading { try? await Task.sleep(for: .milliseconds(200)) }
+        } else {
+            MainWindowController.shared.show()
+            model.pasted = text
+            await model.read()
+        }
         if let find = ProcessInfo.processInfo.environment["INVITETOCAL_FIND"] {
             model.searchResults = model.fakeEvents!.filter { $0.title.lowercased().contains(find.lowercased()) }
             model.searchText = find
@@ -27,7 +39,8 @@ enum DebugSnapshot {
             if let first = model.searchResults.first { model.openEditor(first) }
         }
         try? await Task.sleep(for: .seconds(1.5))
-        guard let window = NSApp.windows.first(where: { $0.isVisible }), let view = window.contentView?.superview else { exit(3) }
+        let target = panel ? QuickPanelController.shared.window : MainWindowController.shared.nsWindow
+        guard let window = target, let view = window.contentView?.superview else { exit(3) }
         let rect = view.bounds
         guard let rep = view.bitmapImageRepForCachingDisplay(in: rect) else { exit(3) }
         view.cacheDisplay(in: rect, to: rep)
