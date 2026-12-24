@@ -137,5 +137,47 @@ do {
     eq(r.meetings.first?.venue, "", "invented venue cleared")
 }
 
+// MARK: Calendar logic (plain data, no EventKit)
+func at(_ iso: String, _ hhmm: String) -> Date { Slot.date(iso, hhmm)! }
+let events = [
+    EventSnapshot(eventID: "a", title: "Review of Privacy Rules implementation", start: at("2026-12-28", "15:00"), end: at("2026-12-28", "16:00"), notes: Tag.line),
+    EventSnapshot(eventID: "b", title: "Privacy rules – internal prep", start: at("2026-12-28", "11:00"), end: at("2026-12-28", "12:00")),
+    EventSnapshot(eventID: "c", title: "Lunch", start: at("2026-12-28", "13:00"), end: at("2026-12-28", "14:00")),
+    EventSnapshot(eventID: "d", title: "Holiday", start: at("2026-12-28", "00:00"), end: at("2026-12-29", "00:00"), isAllDay: true),
+    EventSnapshot(eventID: "e", title: "Steering Committee", start: at("2027-01-20", "11:30"), end: at("2027-01-20", "12:30")),
+]
+do {
+    let m = EventMatcher.candidates(title: "Review meeting on Privacy Rules", date: at("2026-12-28", "00:00"), time: 15 * 60, among: events)
+    eq(m.first?.event.eventID, "a", "best match: similar title, same day and time, tagged")
+    check(m.contains { $0.event.eventID == "b" }, "similar title on the same day is also offered")
+    check(!m.contains { $0.event.eventID == "c" }, "unrelated event not offered")
+    check(!m.contains { $0.event.eventID == "d" }, "all-day event not offered")
+    let s = EventMatcher.candidates(title: "Steering Committee meeting", date: nil, time: nil, among: events)
+    eq(s.first?.event.eventID, "e", "title alone finds an event with no date given")
+    let slotOnly = EventMatcher.candidates(title: "Something else", date: at("2026-12-28", "00:00"), time: 13 * 60, among: events)
+    eq(slotOnly.first?.event.eventID, "c", "exact slot matches even with a different title")
+}
+do {
+    let c = Clash.find(start: at("2026-12-28", "15:30"), end: at("2026-12-28", "16:30"), among: events)
+    eq(c.map(\.eventID), ["a"], "overlap found, all-day ignored")
+    eq(Clash.find(start: at("2026-12-28", "12:00"), end: at("2026-12-28", "13:00"), among: events).count, 0, "touching edges do not clash")
+    eq(Clash.find(start: at("2026-12-28", "15:30"), end: at("2026-12-28", "16:30"), among: events, ignoring: events[0].id).count, 0, "the event being moved does not clash with itself")
+}
+do {
+    eq(Tag.add(to: ""), Tag.line, "tag on empty notes")
+    eq(Tag.add(to: "Join: x"), "Join: x\n\n" + Tag.line, "tag after notes")
+    eq(Tag.add(to: Tag.add(to: "x")), Tag.add(to: "x"), "tag added once")
+}
+do {
+    var m = ReadMeeting(kind: .reschedule); m.date = "2027-01-04"; m.start = ""
+    let r = Slot.rescheduled(m, from: events[0])
+    eq(r.map { Slot.hhmm($0.start) }, "15:00", "date-only move keeps the time")
+    eq(r.map { $0.end.timeIntervalSince($0.start) }, 3600, "keeps the length")
+    m.date = ""; m.start = "17:30"
+    eq(Slot.rescheduled(m, from: events[0]).flatMap { DateResolver.format($0.start) }, "2026-12-28", "time-only move keeps the day")
+    m.date = ""; m.start = ""
+    check(Slot.rescheduled(m, from: events[0]) == nil, "no new slot when the message gives none")
+}
+
 print(failures == 0 ? "core-check: all \(count) checks passed" : "core-check: \(failures) of \(count) checks failed")
 exit(failures == 0 ? 0 : 1)

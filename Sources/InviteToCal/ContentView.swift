@@ -24,8 +24,8 @@ struct ContentView: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 Picker("Add to calendar", selection: $model.selectedCalendarID) {
-                    ForEach(model.calendars, id: \.calendarIdentifier) { cal in
-                        Text(cal.title).tag(cal.calendarIdentifier)
+                    ForEach(model.calendars) { cal in
+                        Text(cal.title).tag(cal.id)
                     }
                 }
                 ScrollView {

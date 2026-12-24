@@ -55,23 +55,18 @@ final class InviteModel: ObservableObject {
     @Published var drafts: [Draft] = []
     @Published var status = ""
     @Published var busy = false
-    @Published var calendars: [EKCalendar] = []
+    @Published var calendars: [CalendarInfo] = []
     @Published var selectedCalendarID = ""
 
-    private let store = EKEventStore()
+    private let calendar = CalendarStore()
 
     func setUp() async {
-        do {
-            guard try await store.requestFullAccessToEvents() else {
-                status = "Calendar access is off. Allow InviteToCal in System Settings > Privacy & Security > Calendars."
-                return
-            }
-        } catch {
-            status = "Could not ask for calendar access: \(error.localizedDescription)"
+        guard await calendar.requestAccess() else {
+            status = CalendarError.noAccess.localizedDescription
             return
         }
-        calendars = store.calendars(for: .event).filter(\.allowsContentModifications)
-        selectedCalendarID = store.defaultCalendarForNewEvents?.calendarIdentifier ?? calendars.first?.calendarIdentifier ?? ""
+        calendars = calendar.writableCalendars()
+        selectedCalendarID = calendar.defaultCalendarID ?? calendars.first?.id ?? ""
     }
 
     func read() async {
@@ -96,29 +91,17 @@ final class InviteModel: ObservableObject {
     }
 
     func add(_ d: Draft) {
-        guard let calendar = store.calendar(withIdentifier: selectedCalendarID) else {
-            status = "Choose a calendar first."
-            return
-        }
         guard let start = d.start else {
             status = "Check the date (YYYY-MM-DD) and start time (HH:mm) for “\(d.title)”."
             return
         }
-        let event = EKEvent(eventStore: store)
-        event.calendar = calendar
-        event.title = d.title
-        event.startDate = start
-        event.endDate = d.end ?? start.addingTimeInterval(60 * 60)
-        event.location = d.location.isEmpty ? nil : d.location
-        if !d.link.isEmpty { event.url = URL(string: d.link) }
-        event.notes = [d.link.isEmpty ? nil : "Join: \(d.link)", d.notes.isEmpty ? nil : d.notes]
-            .compactMap { $0 }
-            .joined(separator: "\n")
-        event.addAlarm(EKAlarm(relativeOffset: -15 * 60))
+        let draft = EventDraft(title: d.title, start: start, end: d.end ?? start.addingTimeInterval(3600),
+                               location: d.location, link: d.link,
+                               notes: [d.link.isEmpty ? nil : "Join: \(d.link)", d.notes.isEmpty ? nil : d.notes].compactMap { $0 }.joined(separator: "\n"))
         do {
-            try store.save(event, span: .thisEvent)
+            try calendar.add(draft, calendarID: selectedCalendarID)
             d.added = true
-            status = "Added “\(d.title)” to \(calendar.title)."
+            status = "Added “\(d.title)”."
         } catch {
             status = "Could not save “\(d.title)”: \(error.localizedDescription)"
         }
