@@ -9,8 +9,9 @@ import Foundation
 ///     Venue, link, meeting ID, passcode, organiser and participant names must appear too, or are cleared.
 ///  3. Merging: meetings on the same date at the same time, or inside another meeting's time, are one meeting.
 ///     Times listed under an "Agenda" heading belong to the meeting above it.
-///  4. Titles: an empty title, or one that is only a date ("Meeting on 12/01/2027"), is replaced by the
-///     Subject/Topic line or the first meaningful line of the message.
+///  4. Titles: an empty title, one that is only a date ("Meeting on 12/01/2027"), or one whose words are
+///     mostly not in the message (the model copied its prompt example), is replaced by the Subject/Topic
+///     line or the first meaningful line of the message.
 ///  5. A missing end time becomes start + 1 hour.
 public enum Checks {
     public static func apply(_ raw: RawRead, message: String, today: Date) -> ReadResult {
@@ -167,11 +168,13 @@ public enum Checks {
             let polished = polishTitle(meetings[i].title)
             if !isWeakTitle(polished) { meetings[i].title = polished }
         }
-        for i in meetings.indices where isWeakTitle(meetings[i].title) {
+        for i in meetings.indices where isWeakTitle(meetings[i].title) || !isTitleGrounded(meetings[i].title, in: text) {
             let fallback = fallbackTitle(text, meetings.count == 1 ? nil : meetings[i])
             if !fallback.isEmpty, fallback != meetings[i].title {
-                notes.append(meetings[i].title.isEmpty ? "No title from the model; used “\(fallback)”."
-                                                       : "Title “\(meetings[i].title)” looks like a date; used “\(fallback)”.")
+                let t = meetings[i].title
+                notes.append(t.isEmpty ? "No title from the model; used “\(fallback)”."
+                             : isWeakTitle(t) ? "Title “\(t)” looks like a date; used “\(fallback)”."
+                             : "Title “\(t)” is mostly not in the message; used “\(fallback)”.")
                 meetings[i].title = fallback
                 meetings[i].evidence.title = fallback
             }
@@ -373,6 +376,21 @@ public enum Checks {
         options: [.caseInsensitive])
 
     /// Empty, or nothing left once dates, times and words like "meeting on" are removed.
+    /// True when at least half of the title's meaningful words appear in the message. A small model sometimes
+    /// returns the example title from its instructions ("Review of data policy draft") for an unrelated
+    /// message; that title shares at most a word or two with the text. A word counts as found if the message
+    /// has it, or its first five letters (so "reviewed" matches "review").
+    public static func isTitleGrounded(_ title: String, in text: String) -> Bool {
+        let hay = text.lowercased()
+        let words = title.lowercased()
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .map(String.init)
+            .filter { $0.count >= 3 && !filler.contains($0) }
+        guard !words.isEmpty else { return true }
+        let found = words.filter { w in hay.contains(w) || (w.count > 5 && hay.contains(w.prefix(5))) }.count
+        return found * 2 >= words.count
+    }
+
     public static func isWeakTitle(_ title: String) -> Bool {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty { return true }
@@ -421,10 +439,19 @@ public enum Checks {
             if greeting.firstMatch(in: line, range: r) != nil { continue }
             if labelLine.firstMatch(in: line, range: r) != nil { continue }
             if line.lowercased().hasPrefix("http") { continue }
-            let t = shorten(stripDatesAndTimes(line))
+            let t = shorten(polishTitle(subjectPart(stripDatesAndTimes(line))))
             if !isWeakTitle(t) { return t }
         }
         return ""
+    }
+
+    /// The subject of a sentence used as a title: "The review meeting on X scheduled for … has been
+    /// postponed" -> "The review meeting on X". Cuts at the first verb after at least two words.
+    public static func subjectPart(_ line: String) -> String {
+        let verb = #"\s+(scheduled|has been|have been|had been|is|are|was|were|stands|stand|will|shall|would|postponed|rescheduled|preponed|cancelled|canceled|moved)\b"#
+        guard let r = line.range(of: verb, options: [.regularExpression, .caseInsensitive]) else { return line }
+        let head = String(line[..<r.lowerBound]).trimmingCharacters(in: .whitespaces)
+        return head.split(separator: " ").count >= 2 ? head : line
     }
 
     /// Removes dates, times and "today's" from a title and capitalises the first letter.

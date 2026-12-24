@@ -41,7 +41,7 @@ There is no window, Dock icon or menu bar icon. Open it from Spotlight. See [doc
 ## Tests
 
 ```bash
-swift run core-check     # 65 checks of dates, times, code checks, matching, clashes (no model, no calendar)
+swift run core-check     # 71 checks of dates, times, code checks, matching, clashes (no model, no calendar)
 swift run reader-eval    # 16 sample messages through the on-device model, compared with expected results
 ```
 

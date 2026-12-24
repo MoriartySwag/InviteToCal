@@ -21,7 +21,7 @@ final class LoginItem: ObservableObject {
         }
     }
 
-    /// Turns launch at login on the first time the app runs (chosen during setup). The menu can turn it off.
+    /// Turns launch at login on the first time the app runs (chosen during setup). The ⋯ menu can turn it off.
     func configureOnFirstRun() {
         guard !UserDefaults.standard.bool(forKey: firstRunKey) else { refresh(); return }
         UserDefaults.standard.set(true, forKey: firstRunKey)

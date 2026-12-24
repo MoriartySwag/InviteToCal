@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5 (2026-12-24)
+
+- Titles are checked against the message. If most of a title's words are not in the message (the model copied the example from its instructions), the subject line or first sentence of the message is used instead, cut before its verb.
+- Sample messages, test data and docs no longer name real organisations, offices, projects or vendors; they use made-up equivalents ("Central Tower", "Contoso", "document wallet").
+
 ## 2.4 (2026-12-24)
 
 - Fixed: ⌘E (all details) could crash the app and make the box vanish. SwiftUI no longer resizes the window from inside its own layout; the panel resizes itself afterwards.

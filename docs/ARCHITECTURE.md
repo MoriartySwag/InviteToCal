@@ -128,11 +128,13 @@ First, dates, times and "today's" are removed from titles ("4 pm call with North
 
 A title is **weak** if it is empty, or if nothing is left once month and weekday names, numbers and filler words ("meeting", "on", "at", "invite", "sir", …) are removed. So "Meeting on 12/01/2027" is weak, and "Meeting with Acme.AI" is not.
 
-A weak title is replaced, in order of preference, by:
+A title is **not grounded** if fewer than half of its meaningful words (three letters or more, not filler) appear in the message; a word also counts if the message has its first five letters. The small model sometimes returns the example title from its instructions ("Review of data policy draft") for a message about something else. It happened with sample 07 once its subject was renamed, and this check catches it. Genuine titles copy the message's words, so they pass.
+
+A weak or ungrounded title is replaced, in order of preference, by:
 
 1. for several meetings, the line holding that meeting's time, minus the date and time;
 2. a `Subject:` / `Sub:` / `Topic:` / `Title:` line;
-3. the first line that is not a greeting ("Dear all"), a label line ("Venue: …", "Date: …"), a link, or itself weak.
+3. the first line that is not a greeting ("Dear all"), a label line ("Venue: …", "Date: …"), a link, or itself weak. A sentence is cut before its first verb ("scheduled", "has been", "is postponed", …) and tidied like other titles: "The review meeting on Privacy Rules implementation scheduled for … has been postponed" becomes "Review meeting on Privacy Rules implementation".
 
 ### 6. Single meeting extras
 

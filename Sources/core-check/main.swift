@@ -60,6 +60,15 @@ check(Checks.isWeakTitle("Meeting on 12/01/2027"), "date-only title is weak")
 check(Checks.isWeakTitle("Meeting on Wednesday, December 30 at 3 pm"), "weekday date title is weak")
 check(!Checks.isWeakTitle("Budget review"), "real title is fine")
 check(!Checks.isWeakTitle("Meeting with Acme.AI"), "meeting with someone is fine")
+check(!Checks.isTitleGrounded("Review of data policy draft", in: "The review meeting on Privacy Rules implementation is postponed."),
+      "prompt example title for an unrelated message is not grounded")
+check(Checks.isTitleGrounded("Review of Privacy Rules implementation", in: "The review meeting on Privacy Rules implementation is postponed."),
+      "title from the message is grounded")
+check(Checks.isTitleGrounded("Call with Northwind", in: "today's 4 pm call with the Northwind team"), "short grounded title")
+check(Checks.subjectPart("The review meeting on Privacy Rules implementation scheduled for has been postponed") == "The review meeting on Privacy Rules implementation",
+      "sentence title is cut before the verb")
+check(Checks.subjectPart("Budget review") == "Budget review", "short title is kept")
+check(Checks.isTitleGrounded("Quarterly reviews", in: "Quarterly reviewing of rollout"), "word stems count as found")
 
 // Title polish removes times and "today's".
 do {
