@@ -129,6 +129,12 @@ public enum Checks {
             m.organiser = grounded(r.organiser, in: text, field: "organiser", notes: &notes)
             m.participants = groundedNames(r.participants, in: text)
             m.agenda = r.agenda.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !m.agenda.isEmpty && !isTitleGrounded(m.agenda, in: text) {
+                // The model sometimes fills the agenda with its own instructions ("Respond using the
+                // following JSON format…"). An agenda is copied from the message; one that mostly is not, goes.
+                notes.append("Cleared the agenda: it is mostly not in the message.")
+                m.agenda = ""
+            }
             meetings.append(m)
         }
 

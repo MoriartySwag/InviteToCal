@@ -43,7 +43,7 @@ There is no window or Dock icon. See [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 ## Tests
 
 ```bash
-swift run core-check     # 74 checks of dates, times, code checks, matching, clashes (no model, no calendar)
+swift run core-check     # 75 checks of dates, times, code checks, matching, clashes (no model, no calendar)
 swift run reader-eval    # 17 sample messages through the on-device model, compared with expected results
 ```
 

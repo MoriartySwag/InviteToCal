@@ -24,29 +24,46 @@ public enum InviteReader {
         return Checks.apply(raw, message: message, today: today)
     }
 
-    /// The model's answer before the checks. A failed call is tried once more after a short pause,
-    /// because the on-device model sometimes fails briefly when the Mac is short of memory.
+    /// The model's answer before the checks.
+    ///
+    /// The first try is greedy, so the same message gives the same answer. Greedy decoding can get stuck
+    /// repeating itself in a free-text field (sample 17 filled the whole context window that way), so the
+    /// answer is capped; if a short message hits the cap, or the call fails briefly (the on-device model
+    /// sometimes does when the Mac is short of memory), the second try samples with a fixed seed and low
+    /// temperature: still repeatable, but able to leave a loop.
     public static func readRaw(_ message: String, today: Date = .now) async throws -> RawRead {
         do {
-            return try await attempt(message, today: today)
+            return try await attempt(message, today: today, options: greedy)
         } catch let e as LanguageModelSession.GenerationError {
             switch e {
-            case .exceededContextWindowSize, .guardrailViolation, .unsupportedLanguageOrLocale: throw e
+            case .guardrailViolation, .unsupportedLanguageOrLocale: throw e
+            case .exceededContextWindowSize:
+                // A long message really is too long; a short one means the answer ran away.
+                if MessageText.clean(message).text.count > maxRetryChars { throw e }
             default: break
             }
         } catch {}
         try await Task.sleep(for: .milliseconds(700))
-        return try await attempt(message, today: today)
+        return try await attempt(message, today: today, options: seeded)
     }
 
-    private static func attempt(_ message: String, today: Date) async throws -> RawRead {
+    /// Far more than any real answer needs (a three-meeting week with agendas is about 600 tokens).
+    static let maxAnswerTokens = 1500
+    /// Messages longer than this that exceed the context are reported as too long instead of retried.
+    static let maxRetryChars = 6000
+    static var greedy: GenerationOptions { GenerationOptions(samplingMode: .greedy, maximumResponseTokens: maxAnswerTokens) }
+    static var seeded: GenerationOptions {
+        GenerationOptions(samplingMode: .random(top: 20, seed: 7), temperature: 0.3, maximumResponseTokens: maxAnswerTokens)
+    }
+
+    private static func attempt(_ message: String, today: Date, options: GenerationOptions) async throws -> RawRead {
         let cleaned = MessageText.clean(message)
         let ref = MessageText.referenceDay(stamp: cleaned.lastStamp, today: today)
         let session = LanguageModelSession(instructions: instructions(today: ref))
         let response = try await session.respond(
             to: "Message:\n\(cleaned.text)",
             generating: RawRead.self,
-            options: GenerationOptions(samplingMode: .greedy))
+            options: options)
         return response.content
     }
 

@@ -108,6 +108,8 @@ For each meeting:
 
 If the type is reschedule or cancel and the model returned no meeting, one is built from the dates and times written in the message, in order: first is the old slot, second the new.
 
+An agenda whose words are mostly not in the message is cleared (same test as titles below). The model once filled it with its own instructions ("Respond using the following JSON format…"), which would have gone into the event's notes.
+
 A new meeting with a time but no date from the model, in a message that names exactly one date, gets that date. The model sometimes leaves the date empty for "today at 12:34 PM" (sample 17). This is not done for reschedules, where an empty new date means "to be announced" (sample 10).
 
 ### 3. End times
@@ -202,7 +204,8 @@ With exactly one meeting, a missed meeting link (Google Meet, Zoom, Teams, Webex
 
 - `GenerationOptions(samplingMode: .greedy)`, so the same message gives the same answer. That keeps the eval stable.
 - The instructions and schema descriptions are kept short to leave room for long messages in the model's small context window. A too-long message gives a plain-words error.
-- A failed call is retried once after 0.7 s, except for context-size, guardrail and language errors. On an 8 GB Mac the model occasionally fails briefly when memory is tight.
+- The answer is capped at 1,500 tokens. Greedy decoding can loop inside a free-text field until the 8,192-token context is full (sample 17 did, in the agenda, and took minutes to fail). If a message under 6,000 characters exceeds the context, or a call fails briefly, the second try uses seeded sampling (`.random(top: 20, seed: 7)`, temperature 0.3): repeatable, but able to leave a loop. Guardrail and language errors are not retried; a genuinely long message is reported as too long.
+- A failed call is retried once after 0.7 s, as above. On an 8 GB Mac the model occasionally fails briefly when memory is tight.
 - `prewarm()` runs at launch, but not while a read is in progress.
 
 ## App icon

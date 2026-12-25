@@ -4,6 +4,8 @@
 
 - Fixed: clicking the menu bar icon showed nothing. The calendar panel now opens without activating the app and closes on Esc or a click elsewhere.
 - Fixed: "today at 12:34 PM" could give "No meeting found" when the model left the date empty. A new meeting now takes the only date the message names. New sample 17.
+- Fixed: a short message could make the model repeat itself until it ran out of room, taking minutes and then failing. Answers are capped, and such a message is retried with seeded sampling.
+- An agenda that is mostly not in the message (the model echoing its instructions) is cleared instead of going into the event's notes.
 
 ## 3.0 (2026-12-25)
 

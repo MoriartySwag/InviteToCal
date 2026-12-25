@@ -106,6 +106,13 @@ do {
     eq(r.meetings.count, 1, "missing date filled from the only date in the message")
     eq(r.meetings.first?.date, DateResolver.format(today), "filled date is today")
 }
+// An agenda that is not in the message (the model echoed its instructions) is cleared.
+do {
+    let msg = "Quick sync today at 12:34 PM.\nVenue: Room 311"
+    let r = Checks.apply(raw("invite", [rm("Quick sync", "today", "12:34 PM", "", agenda: "Respond using the following JSON format: {\"type\": \"object\"}")]),
+                         message: msg, today: today)
+    eq(r.meetings.first?.agenda ?? "x", "", "echoed instructions are not an agenda")
+}
 // …but not for a reschedule whose new date is not given.
 do {
     let msg = "The steering committee meeting scheduled for tomorrow at 11:30 AM is postponed. New date to follow."

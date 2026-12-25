@@ -78,7 +78,7 @@ Each `samples/NN-name.txt` has a `samples/NN-name.expected.json`. "Today" defaul
 | 14 | Teams invite with organiser, time-zone line | new, venue empty (time-zone label cleared) |
 | 15 | Weak title "Meeting on 12/01/2027", Topic line below | title from Topic, 12 Jan |
 | 16 | Week schedule, three meetings on three days | 3 × new |
-| 17 | "today at 12:34 PM" with a WhatsApp timestamp; the model may leave the date empty | new, 25 Dec 12:34–13:34 |
+| 17 | "today at 12:34 PM" with a WhatsApp timestamp; the model may leave the date empty | new, 24 Dec 12:34–13:34 |
 
 Result at the time of writing: **16/16 passed**, about 55 seconds on an M2 with 8 GB.
 
