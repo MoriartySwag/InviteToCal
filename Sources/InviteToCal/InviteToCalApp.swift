@@ -36,7 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         LoginItem.shared.configureOnFirstRun()
         HotKey.shared.action = { QuickPanelController.shared.hotkey() }
-        HotKey.shared.register()
+        let ok = HotKey.shared.register()
+        NSLog("InviteToCal: %@ %@", HotKey.display, ok ? "registered" : "is used by another app")
         MenuBarController.shared.install()
         Task {
             await AppModel.shared.setUp()
