@@ -99,6 +99,21 @@ do {
     let r = Checks.apply(raw("invite", [rm("Review", "Monday, 28 December", "3 pm")]), message: msg, today: today)
     eq(r.meetings.count, 0, "invented date dropped")
 }
+// No date from the model, but the message says "today": that date.
+do {
+    let msg = "Quick sync on the onboarding plan today at 12:34 PM to 1:34 PM.\nVenue: Room 311"
+    let r = Checks.apply(raw("invite", [rm("Quick sync on the onboarding plan", "", "12:34 PM", "1:34 PM")]), message: msg, today: today)
+    eq(r.meetings.count, 1, "missing date filled from the only date in the message")
+    eq(r.meetings.first?.date, DateResolver.format(today), "filled date is today")
+}
+// …but not for a reschedule whose new date is not given.
+do {
+    let msg = "The steering committee meeting scheduled for tomorrow at 11:30 AM is postponed. New date to follow."
+    var m = rm("Steering committee", "", "")
+    m.oldDateText = "tomorrow"; m.oldStartText = "11:30 AM"
+    let r = Checks.apply(raw("reschedule", [m]), message: msg, today: today)
+    eq(r.meetings.first?.date ?? "", "", "reschedule keeps an unknown new date empty")
+}
 // Agenda items split into meetings at the same time are merged.
 do {
     let msg = "Subject: Migration review\nDate: 05/01/2027\nTime: 11:00 AM to 1:00 PM\nAgenda:\n1. Status\n2. Costing\n3. Audit"

@@ -43,6 +43,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await AppModel.shared.setUp()
             MenuBarController.shared.refresh()
         }
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["INVITETOCAL_CLICKTEST"] != nil {
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                MenuBarController.shared.debugClick()
+                for i in 1...4 {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    let w = CalendarPanelController.shared.window
+                    NSLog("clicktest %d: visible=%d frame=%@ active=%d key=%d", i, w?.isVisible == true ? 1 : 0,
+                          NSStringFromRect(w?.frame ?? .zero), NSApp.isActive ? 1 : 0, w?.isKeyWindow == true ? 1 : 0)
+                    if i == 3, let path = ProcessInfo.processInfo.environment["INVITETOCAL_CLICKTEST_PNG"],
+                       let v = w?.contentView?.superview, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                        v.cacheDisplay(in: v.bounds, to: rep)
+                        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                    }
+                }
+                exit(0)
+            }
+        }
+        #endif
         if !launchedAtLogin {
             QuickPanelController.shared.showPasteBox()
         }

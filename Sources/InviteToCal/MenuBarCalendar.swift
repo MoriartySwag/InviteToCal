@@ -94,6 +94,14 @@ final class MenuBarController: NSObject {
             .first { let d = $0.start.timeIntervalSince(now); return d > 0 && d <= Self.soonWindow }
     }
 
+    #if DEBUG
+    func debugClick() {
+        NSLog("clicktest: item=%d button=%d action=%@ window=%@", item == nil ? 0 : 1, item?.button == nil ? 0 : 1,
+              item?.button?.action.map(NSStringFromSelector) ?? "nil", NSStringFromRect(item?.button?.window?.frame ?? .zero))
+        item?.button?.performClick(nil)
+    }
+    #endif
+
     @objc private func toggle() {
         refresh()
         CalendarPanelController.shared.toggle(below: item?.button)
@@ -146,6 +154,7 @@ final class CalendarPanelController: NSObject {
 
     private var panel: CalendarPanel?
     private var wantedHeight: CGFloat = 0
+    private var outsideClicks: Any?
 
     var window: NSWindow? { panel }
     var isVisible: Bool { panel?.isVisible ?? false }
@@ -169,11 +178,23 @@ final class CalendarPanelController: NSObject {
         } else if let screen = NSScreen.main?.visibleFrame {
             p.setFrameTopLeftPoint(NSPoint(x: screen.midX - Self.width / 2, y: screen.maxY - 6))
         }
-        NSApp.activate()
-        p.makeKeyAndOrderFront(nil)
+        // Shown without activating the app: macOS may refuse to activate an app from a menu bar click, and
+        // the panel would then hide at once. A non-activating panel can still be key, so the keys work.
+        p.orderFrontRegardless()
+        p.makeKey()
+        // Close on a click anywhere outside the app, like a menu.
+        if outsideClicks == nil {
+            outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { _ in
+                DispatchQueue.main.async { MainActor.assumeIsolated { CalendarPanelController.shared.close() } }
+            }
+        }
     }
 
-    func close() { panel?.orderOut(nil) }
+    func close() {
+        panel?.orderOut(nil)
+        if let m = outsideClicks { NSEvent.removeMonitor(m) }
+        outsideClicks = nil
+    }
 
     private func makePanel() {
         guard panel == nil else { return }
@@ -182,14 +203,15 @@ final class CalendarPanelController: NSObject {
         // As with the paste box, SwiftUI does not size the window; fit(height:) does, outside layout.
         host.sizingOptions = []
         let p = CalendarPanel(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 300),
-                              styleMask: [.borderless, .fullSizeContentView], backing: .buffered, defer: false)
+                              styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
         p.contentViewController = host
         p.isOpaque = false
         p.backgroundColor = .clear
         p.hasShadow = true
         p.level = .popUpMenu
         p.isFloatingPanel = true
-        p.hidesOnDeactivate = true
+        p.hidesOnDeactivate = false
+        p.becomesKeyOnlyIfNeeded = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.isReleasedWhenClosed = false
         panel = p
@@ -210,7 +232,12 @@ final class CalendarPanelController: NSObject {
 
 final class CalendarPanel: NSPanel {
     override var canBecomeKey: Bool { true }
-    override func cancelOperation(_ sender: Any?) { orderOut(nil) }
+    override func cancelOperation(_ sender: Any?) { CalendarPanelController.shared.close() }
+    /// Losing key (another of our panels opened, or Calendar took over) closes it too.
+    override func resignKey() {
+        super.resignKey()
+        DispatchQueue.main.async { MainActor.assumeIsolated { CalendarPanelController.shared.close() } }
+    }
 }
 
 struct CalendarRoot: View {

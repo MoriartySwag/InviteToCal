@@ -78,6 +78,7 @@ Each `samples/NN-name.txt` has a `samples/NN-name.expected.json`. "Today" defaul
 | 14 | Teams invite with organiser, time-zone line | new, venue empty (time-zone label cleared) |
 | 15 | Weak title "Meeting on 12/01/2027", Topic line below | title from Topic, 12 Jan |
 | 16 | Week schedule, three meetings on three days | 3 × new |
+| 17 | "today at 12:34 PM" with a WhatsApp timestamp; the model may leave the date empty | new, 25 Dec 12:34–13:34 |
 
 Result at the time of writing: **16/16 passed**, about 55 seconds on an M2 with 8 GB.
 
@@ -115,6 +116,8 @@ Menu bar calendar and icons ("now" is fixed at Mon 28 Dec 2026 2:48 PM, 12 minut
 ```bash
 INVITETOCAL_SNAPSHOT=/tmp/cal.png INVITETOCAL_CALENDAR=1 INVITETOCAL_ICONS=/tmp .build/debug/InviteToCal
 ```
+
+`INVITETOCAL_CLICKTEST=1` (normal launch, no snapshot) clicks the menu bar icon after two seconds and logs whether the panel is visible and key; add `INVITETOCAL_CLICKTEST_PNG=/tmp/click.png` to save it. Expect `visible=1 … key=1`.
 
 Check: past events faded, "now" on the 2 PM event, the 3 PM event tinted with "in 12 min" and Join, the all-day line, the list scrolling at the bottom, and `/tmp/icon-normal.png` / `/tmp/icon-soon.png`.
 

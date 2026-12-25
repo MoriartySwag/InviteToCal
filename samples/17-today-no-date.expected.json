@@ -1,0 +1,3 @@
+{ "kind": "new",
+  "meetings": [ { "title": ["quick sync"], "date": "2026-12-25", "start": "12:34", "end": "13:34",
+                  "venue": ["room 311"], "link": "https://meet.google.com/abc-defg-hij" } ] }

@@ -108,6 +108,8 @@ For each meeting:
 
 If the type is reschedule or cancel and the model returned no meeting, one is built from the dates and times written in the message, in order: first is the old slot, second the new.
 
+A new meeting with a time but no date from the model, in a message that names exactly one date, gets that date. The model sometimes leaves the date empty for "today at 12:34 PM" (sample 17). This is not done for reschedules, where an empty new date means "to be announced" (sample 10).
+
 ### 3. End times
 
 No end time means start + 1 hour, with `endGuessed = true` so the UI can say so. An end before the start ("11 – 1") moves to the afternoon if that fits; otherwise it falls back to 1 hour.
@@ -187,7 +189,7 @@ With exactly one meeting, a missed meeting link (Google Meet, Zoom, Teams, Webex
 - **Menu bar calendar** (`MenuBarController`, `CalendarPanelController`, `CalendarPanelView`):
   - An `NSStatusItem` whose image is drawn in code: a calendar page with the day number. Normally a template image, so macOS tints it for the menu bar; from 15 minutes before a timed event in the shown calendars until it starts, a filled `systemOrange` page with a white number.
   - A 15-second `Timer` (on the common run-loop mode, so it fires while menus are open), plus `EKEventStoreChanged`, changes to the shown calendars and wake from sleep, call `refresh()`. It only redraws the image when the day or the orange state changes.
-  - The panel is a borderless `NSPanel` at `.popUpMenu` level under the status item, sized like the paste box (`sizingOptions = []`, measured height, `fit(height:)` on the next main-loop turn). The agenda is a `ScrollView` capped at 330 pt.
+  - The panel is a borderless, **non-activating** `NSPanel` at `.popUpMenu` level under the status item. It is shown with `orderFrontRegardless` + `makeKey` and never activates the app: since macOS 14, `NSApp.activate()` from a status-item click may be refused, and the first version (an activating panel with `hidesOnDeactivate`) was hidden again at once, so clicking the icon showed nothing. It closes on Esc, on losing key, and on any click outside the app (a global mouse-down monitor, removed on close). It is sized like the paste box (`sizingOptions = []`, measured height, `fit(height:)` on the next main-loop turn). The agenda is a `ScrollView` capped at 330 pt.
   - `CalendarState` holds `now` and the selected day; debug snapshots freeze `now`.
   - The week starts on the system's first weekday (`dateInterval(of: .weekOfYear)`).
   - Events come from `AppModel.shownEvents(on:)`: the cached day events (`events(on:)`) filtered by `shownCalendarIDs`. That set is saved in `UserDefaults`; the first time, `defaultShown` picks iCloud calendars with "work" in the title, else any "work" calendar, else all. `CalendarStore.allCalendars()` includes read-only calendars (holidays, subscriptions).

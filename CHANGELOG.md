@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1 (2026-12-25)
+
+- Fixed: clicking the menu bar icon showed nothing. The calendar panel now opens without activating the app and closes on Esc or a click elsewhere.
+- Fixed: "today at 12:34 PM" could give "No meeting found" when the model left the date empty. A new meeting now takes the only date the message names. New sample 17.
+
 ## 3.0 (2026-12-25)
 
 - ⌃⌥Space is back as the main way in. It reads the clipboard at once if you copied something since the last read; otherwise it closes the box, brings back an unfinished meeting from the last five minutes, or shows the paste box.

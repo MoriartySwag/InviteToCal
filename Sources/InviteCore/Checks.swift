@@ -42,13 +42,22 @@ public enum Checks {
             m.title = clean(r.title)
             m.evidence.title = r.title
 
-            let date = groundedDate(r.dateText, text: text, dates: datesInText, ref: ref)
+            var date = groundedDate(r.dateText, text: text, dates: datesInText, ref: ref)
+            var dateWord = r.dateText
+            // A new meeting with a time but no date from the model, in a message that names exactly one date
+            // ("today at 12:34 PM"): that date. Not for reschedules, where an empty new date means "to be
+            // announced".
+            if date == nil, kind == .new, !r.startText.isEmpty, datesInText.count == 1, let only = datesInText.first {
+                date = only
+                dateWord = ["day after tomorrow", "tomorrow", "today", "tonight"].first { text.lowercased().contains($0) } ?? ""
+                notes.append("No date from the model for “\(clean(r.title))”; used the only date in the message.")
+            }
             let oldDate = groundedDate(r.oldDateText, text: text, dates: datesInText, ref: ref)
             let time = groundedTime(r.startText, end: r.endText, times: timesInText)
             let oldTime = groundedTime(r.oldStartText, end: "", times: timesInText)
 
             m.date = date ?? ""
-            if date != nil { m.evidence.date = r.dateText }
+            if date != nil { m.evidence.date = dateWord }
             if let time {
                 m.start = TimeParser.hhmm(time.start)
                 m.evidence.start = r.startText
