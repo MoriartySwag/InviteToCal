@@ -89,6 +89,12 @@ public final class CalendarStore {
             .sorted { ($0.source, $0.title) < ($1.source, $1.title) }
     }
 
+    /// Every event calendar, including read-only ones such as holidays and subscriptions.
+    public func allCalendars() -> [CalendarInfo] {
+        guard hasAccess else { return [] }
+        return store.calendars(for: .event).map(Self.info).sorted { ($0.source, $0.title) < ($1.source, $1.title) }
+    }
+
     /// Timed and all-day events in the range, from all calendars.
     public func events(from start: Date, to end: Date) -> [EventSnapshot] {
         guard hasAccess, start < end else { return [] }
@@ -222,6 +228,7 @@ public final class CalendarStore {
                       start: e.startDate, end: e.endDate, isAllDay: e.isAllDay,
                       location: e.location ?? "", notes: e.notes ?? "", url: e.url?.absoluteString ?? "",
                       calendarID: e.calendar?.calendarIdentifier ?? "", calendarTitle: e.calendar?.title ?? "",
-                      color: rgb(e.calendar?.cgColor), isRecurring: e.hasRecurrenceRules)
+                      color: rgb(e.calendar?.cgColor), isRecurring: e.hasRecurrenceRules,
+                      itemID: e.calendarItemIdentifier)
     }
 }

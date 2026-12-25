@@ -110,6 +110,14 @@ INVITETOCAL_SNAPSHOT=/tmp/t.png INVITETOCAL_DETAILS=1 INVITETOCAL_SAMPLE=samples
 
 `INVITETOCAL_REOPEN=1` closes and reopens the panel after reading; the snapshot should still show the meeting.
 
+Menu bar calendar and icons ("now" is fixed at Mon 28 Dec 2026 2:48 PM, 12 minutes before a meeting with a Meet link):
+
+```bash
+INVITETOCAL_SNAPSHOT=/tmp/cal.png INVITETOCAL_CALENDAR=1 INVITETOCAL_ICONS=/tmp .build/debug/InviteToCal
+```
+
+Check: past events faded, "now" on the 2 PM event, the 3 PM event tinted with "in 12 min" and Join, the all-day line, the list scrolling at the bottom, and `/tmp/icon-normal.png` / `/tmp/icon-soon.png`.
+
 These read the sample with the real model against made-up events (in `DebugSnapshot.swift`), render the panel to a PNG and quit. They need no calendar access and don't touch the clipboard. The panel appears briefly.
 
 ## 4. Manual checklist (real calendar)
@@ -124,10 +132,14 @@ The EventKit calls (add, update, delete, undo, search) are not run automatically
 6. Read a message, change the title, click another app. Open InviteToCal from Spotlight: the same meeting with the changed title. Leave it for over five minutes: an empty paste box. After adding everything: an empty paste box straight away.
 7. ⌘Q, then open the app from Spotlight: the paste box opens. Log out and in: nothing appears until you open it from Spotlight.
 8. ⋯ > Launch at Login toggles. Check System Settings > General > Login Items. ⋯ > Add New Meetings To changes the calendar.
+9. Copy sample 13 and press ⌃⌥Space in another app: the box reads it at once. Press ⌃⌥Space again: the box closes. Again: the meeting comes back (not read twice). Copy sample 01, ⌃⌥Space: sample 01 replaces it.
+10. Menu bar: the icon shows today's date. Add a test event starting in 16 minutes; within about a minute and 15 seconds the icon turns orange, and the tooltip names the event. When it starts, the icon goes back to normal.
+11. Click the icon: the week strip and Today/Tomorrow. ← → change the day, T returns. Click an event: Calendar opens on it (a repeating one too). Join opens the meeting link. ⋯ › Calendars in Menu Bar: unticking Work empties the list.
 
 ## Not covered automatically
 
 - EventKit writes, and syncing with Exchange or Google accounts
 - Keyboard focus order and VoiceOver
 - Opening from Spotlight, the paste trigger, the ⋯ menu, and the login-launch check (verified by hand only)
+- The global hotkey, the status item, the icon's timing and the Calendar link (verified by hand only)
 - Messages longer than the model's context window (handled with an error message, but not in the samples)

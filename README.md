@@ -1,6 +1,6 @@
 # InviteToCal
 
-A small macOS app that is just one box. Copy a work meeting message from WhatsApp, press **⌘Space**, type **InviteToCal**, press **Return**, paste with **⌘V**, check what it found, press **Return**. The meeting is in your calendar.
+A small macOS menu bar app. Copy a work meeting message from WhatsApp, press **⌃⌥Space**, check what it found, press **Return**. The meeting is in your calendar. The menu bar icon shows today's date, turns orange 15 minutes before a meeting, and opens a week strip with today's and tomorrow's events.
 
 It also handles messages that move or cancel a meeting: it finds the event you already have, shows the old and new time, and updates or deletes it when you say so.
 
@@ -23,20 +23,22 @@ open build/InviteToCal.app
 
 On first run:
 
-1. The paste box opens in the upper part of the screen.
+1. The paste box opens in the upper part of the screen, and a calendar icon with today's date appears in the menu bar.
 2. macOS asks for calendar access. Allow it.
-3. The app registers itself to launch at login. Turn this off in the box's ⋯ menu if you prefer.
+3. The app registers itself to launch at login. Turn this off in the ⋯ menu if you prefer.
 
-There is no window, Dock icon or menu bar icon. Open it from Spotlight. See [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+There is no window or Dock icon. See [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 
 ## Ways in
 
 | How | What happens |
 |---|---|
+| ⌃⌥Space anywhere | Reads the clipboard at once (the main way in) |
 | ⌘Space, type "InviteToCal", Return | The paste box; ⌘V reads the message at once |
+| Menu bar calendar icon | Week strip, today's and tomorrow's events; click one to open it in Calendar |
 | ⌘E in the box | All fields, and the message with the parts used highlighted |
-| ⌘F in the box | Find any event, edit or delete it |
-| ⋯ in the box | Calendar for new meetings, Undo, Launch at Login, Quit |
+| ⌘F | Find any event, edit or delete it |
+| ⋯ | Calendar for new meetings, calendars in the menu bar, Undo, Launch at Login, Quit |
 
 ## Tests
 
@@ -92,4 +94,7 @@ Events the app added stay in your calendar. To find them, search Calendar for "A
 - The app is signed ad hoc. After a rebuild, macOS may ask for calendar access again.
 - The login item points at `build/InviteToCal.app`. If you move the app, turn Launch at Login off and on again.
 - Spotlight opens the app, and the app shows the paste box. A real Spotlight action (typing the message into Spotlight itself) needs App Intents, whose build step (`appintentsmetadataprocessor`) ships only with Xcode.
-- Opening the app at login shows nothing (it checks the launch event); every other launch shows the paste box.
+- Opening the app at login shows only the menu bar icon (it checks the launch event); every other launch shows the paste box.
+- ⌃⌥Space uses Carbon's `RegisterEventHotKey`, which needs no Accessibility permission. If another app (for example a shortcut manager) already owns ⌃⌥Space, the ⋯ menu says so.
+- The menu bar icon checks every 15 seconds, so it turns orange up to 15 seconds after the 15-minute mark.
+- Clicking an event opens it with Calendar's `ical://ekevent/` link. That link is not documented by Apple; if Calendar ignores it, Calendar opens without the event.

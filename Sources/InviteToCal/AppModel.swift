@@ -22,6 +22,12 @@ final class AppModel: ObservableObject {
     @Published var hasAccess = false
     @Published var accessAsked = false
     @Published var calendars: [CalendarInfo] = []
+    /// All event calendars, for choosing what the menu bar calendar shows.
+    @Published var allCalendars: [CalendarInfo] = []
+    /// Calendars the menu bar calendar shows. Saved; the first time, the iCloud calendar named "Work".
+    @Published var shownCalendarIDs: Set<String> = [] {
+        didSet { UserDefaults.standard.set(Array(shownCalendarIDs), forKey: "shownCalendarIDs") }
+    }
     @Published var calendarID = UserDefaults.standard.string(forKey: "calendarID") ?? "" {
         didSet { UserDefaults.standard.set(calendarID, forKey: "calendarID") }
     }
@@ -65,6 +71,28 @@ final class AppModel: ObservableObject {
         if !calendars.contains(where: { $0.id == calendarID }) {
             calendarID = calendar.defaultCalendarID ?? calendars.first?.id ?? ""
         }
+        allCalendars = calendar.allCalendars()
+        if let saved = UserDefaults.standard.stringArray(forKey: "shownCalendarIDs") {
+            shownCalendarIDs = Set(saved)
+        } else {
+            shownCalendarIDs = Self.defaultShown(allCalendars)
+        }
+    }
+
+    /// The iCloud calendar(s) with "work" in the name; else any "work" calendar; else all of them.
+    static func defaultShown(_ all: [CalendarInfo]) -> Set<String> {
+        let work = all.filter { $0.title.lowercased().contains("work") }
+        let icloud = work.filter { $0.source.lowercased().contains("icloud") }
+        return Set((icloud.isEmpty ? (work.isEmpty ? all : work) : icloud).map(\.id))
+    }
+
+    func toggleShown(_ id: String) {
+        if shownCalendarIDs.contains(id) { shownCalendarIDs.remove(id) } else { shownCalendarIDs.insert(id) }
+    }
+
+    /// Events on that day from the calendars shown in the menu bar.
+    func shownEvents(on day: Date) -> [EventSnapshot] {
+        events(on: day).filter { shownCalendarIDs.contains($0.calendarID) }
     }
 
     func calendarChanged() {

@@ -16,6 +16,27 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
     static let keepFor: TimeInterval = 5 * 60
     /// The height the content asked for; applied outside SwiftUI's layout pass.
     private var wantedHeight: CGFloat = 0
+    /// The pasteboard's changeCount when a message was last read, so the hotkey can tell a new copy.
+    private var lastReadChange = -1
+
+    /// ⌃⌥Space. A clipboard that changed since the last read is read at once. Otherwise: close the panel
+    /// if it is open, bring back an unfinished meeting from the last five minutes, or show the paste box.
+    func hotkey() {
+        let pb = NSPasteboard.general
+        let text = pb.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if pb.changeCount != lastReadChange && !text.isEmpty {
+            read(text: text)
+        } else if isVisible {
+            close()
+        } else {
+            reopen()
+        }
+    }
+
+    /// The menu bar calendar is opening: hide this panel (an unfinished meeting is kept).
+    func closeForOtherPanel() {
+        if isVisible { close() }
+    }
 
     var window: NSWindow? { panel }
     var isVisible: Bool { panel?.isVisible ?? false }
@@ -38,6 +59,7 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
 
     /// Reads `text` and shows the result.
     func read(text: String) {
+        lastReadChange = NSPasteboard.general.changeCount
         makePanel()
         let model = AppModel.shared
         state.reset()
@@ -110,6 +132,7 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
     }
 
     private func present() {
+        CalendarPanelController.shared.close()
         NSApp.activate()
         if let p = panel, !p.isVisible, let screen = NSScreen.main {
             // Upper third of the screen, like Spotlight.
@@ -278,36 +301,7 @@ struct QuickPanelView: View {
         .background { Button("") { QuickPanelController.shared.showPasteBox() }.keyboardShortcut(.defaultAction).opacity(0) }
     }
 
-    /// The ⋯ menu: everything that used to be in the menu bar.
-    var menu: some View {
-        Menu {
-            Button("Paste Another Message") { QuickPanelController.shared.showPasteBox() }
-                .keyboardShortcut("n", modifiers: .command)
-            Button("Find Event…") { QuickPanelController.shared.showFind() }
-                .keyboardShortcut("f", modifiers: .command)
-            if let u = model.lastUndo {
-                Button("Undo: \(u.summary)") { model.undo() }
-            }
-            Divider()
-            Menu("Add New Meetings To") {
-                ForEach(model.calendars) { c in
-                    Button { model.calendarID = c.id } label: {
-                        Label { Text(c.title + (c.id == model.calendarID ? "  ✓" : "")) } icon: { colorDot(c.color, size: 10) }
-                    }
-                }
-            }
-            .disabled(model.calendars.isEmpty)
-            Toggle("Launch at Login", isOn: Binding(get: { login.isOn }, set: { login.set($0) }))
-            Divider()
-            Button("Quit InviteToCal") { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: .command)
-        } label: {
-            Image(systemName: "ellipsis.circle").foregroundStyle(.secondary)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help(login.problem ?? model.modelProblem ?? "More")
-    }
+    var menu: some View { MoreMenu(model: model, login: login) }
 }
 
 func header<C: View>(@ViewBuilder _ content: () -> C) -> some View {

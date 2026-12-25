@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0 (2026-12-25)
+
+- ⌃⌥Space is back as the main way in. It reads the clipboard at once if you copied something since the last read; otherwise it closes the box, brings back an unfinished meeting from the last five minutes, or shows the paste box.
+- Menu bar icon: a calendar page with today's date. It turns orange from 15 minutes before an event until it starts.
+- Clicking it opens a week strip with today's and tomorrow's events (or any day you pick): all-day events as one line, past events faded, "now" and "in 12 min", Join for video links, scrolling when long. Clicking an event opens it in Calendar.
+- ⋯ › Calendars in Menu Bar chooses what it shows; the first time, the iCloud "Work" calendar.
+- The ⋯ menu is shared by both panels and has Add Meeting from Clipboard. Spotlight still opens the paste box.
+
 ## 2.5 (2026-12-24)
 
 - Titles are checked against the message. If most of a title's words are not in the message (the model copied the example from its instructions), the subject line or first sentence of the message is used instead, cut before its verb.

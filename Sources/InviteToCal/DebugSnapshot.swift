@@ -12,6 +12,8 @@ import InviteCore
 ///   INVITETOCAL_TOGGLE=n                 press ⌘E n times (animated, like the key)
 ///   INVITETOCAL_TOP=points               move the panel's top edge this high above the screen bottom
 ///   INVITETOCAL_REOPEN=1                 close and reopen the panel after reading
+///   INVITETOCAL_CALENDAR=1               the menu bar calendar, "now" = Mon 28 Dec 2026 2:48 PM
+///   INVITETOCAL_ICONS=/dir               also write the menu bar icons (normal, soon) as PNGs
 ///   INVITETOCAL_APPEARANCE=light|dark
 enum DebugSnapshot {
     static var output: String? { env("INVITETOCAL_SNAPSHOT") }
@@ -31,6 +33,35 @@ enum DebugSnapshot {
                            CalendarInfo(id: "home", title: "Home", color: RGB(r: 0.9, g: 0.6, b: 0.1), source: "iCloud")]
         model.calendarID = "work"
         model.fakeEvents = fakeEvents()
+        model.allCalendars = model.calendars
+        model.shownCalendarIDs = ["work", "home"]
+        if let dir = env("INVITETOCAL_ICONS") {
+            for (name, soon) in [("icon-normal", false), ("icon-soon", true)] {
+                let img = MenuBarController.icon(day: 28, soon: soon)
+                let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 72, pixelsHigh: 64, bitsPerSample: 8,
+                                           samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                           colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+                rep.size = img.size
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+                img.draw(in: NSRect(origin: .zero, size: img.size))
+                NSGraphicsContext.restoreGraphicsState()
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir + "/\(name).png"))
+            }
+        }
+        if env("INVITETOCAL_CALENDAR") != nil {
+            let state = MenuBarController.shared.state
+            state.frozenNow = Slot.date("2026-12-28", "14:48")
+            state.now = state.frozenNow!
+            CalendarPanelController.shared.show(below: nil)
+            state.goToday()
+            try? await Task.sleep(for: .seconds(1))
+            guard let view = CalendarPanelController.shared.window?.contentView?.superview,
+                  let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(3) }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
+            exit(0)
+        }
         let panel = QuickPanelController.shared
         if let sample = env("INVITETOCAL_SAMPLE"), let text = try? String(contentsOfFile: sample, encoding: .utf8) {
             panel.read(text: text)
@@ -75,11 +106,13 @@ enum DebugSnapshot {
         let blue = RGB(r: 0.2, g: 0.5, b: 0.9)
         return [
             EventSnapshot(eventID: "1", title: "Team standup", start: at("2026-12-28", "09:30"), end: at("2026-12-28", "10:00"), calendarID: "work", calendarTitle: "Work", color: blue),
-            EventSnapshot(eventID: "2", title: "Lunch with Asha", start: at("2026-12-28", "13:00"), end: at("2026-12-28", "14:00"), calendarID: "home", calendarTitle: "Home", color: blue),
+            EventSnapshot(eventID: "2", title: "Lunch with Asha", start: at("2026-12-28", "13:00"), end: at("2026-12-28", "14:00"), calendarID: "home", calendarTitle: "Home", color: RGB(r: 0.95, g: 0.55, b: 0.1)),
             EventSnapshot(eventID: "3", title: "Vendor demo", start: at("2026-12-28", "14:00"), end: at("2026-12-28", "15:00"), calendarID: "work", calendarTitle: "Work", color: blue),
-            EventSnapshot(eventID: "4", title: "Review of Privacy Rules implementation", start: at("2026-12-28", "15:00"), end: at("2026-12-28", "16:00"), notes: Tag.line, calendarID: "work", calendarTitle: "Work", color: blue),
+            EventSnapshot(eventID: "10", title: "Office holiday (half day)", start: at("2026-12-28", "00:00"), end: at("2026-12-29", "00:00"), isAllDay: true, calendarID: "home", calendarTitle: "Home", color: RGB(r: 0.95, g: 0.55, b: 0.1)),
+            EventSnapshot(eventID: "11", title: "Contoso – document wallet", start: at("2026-12-29", "14:30"), end: at("2026-12-29", "15:30"), location: "Room 201, Central Tower", calendarID: "work", calendarTitle: "Work", color: RGB(r: 0.2, g: 0.7, b: 0.35)),
+            EventSnapshot(eventID: "4", title: "Review of Privacy Rules implementation", start: at("2026-12-28", "15:00"), end: at("2026-12-28", "16:00"), location: "https://meet.google.com/abc-defg-hij", notes: Tag.line, calendarID: "work", calendarTitle: "Work", color: blue),
             EventSnapshot(eventID: "5", title: "Privacy rules – internal prep", start: at("2026-12-28", "11:00"), end: at("2026-12-28", "12:00"), calendarID: "work", calendarTitle: "Work", color: blue),
-            EventSnapshot(eventID: "6", title: "Budget sync", start: at("2026-12-30", "12:30"), end: at("2026-12-30", "13:30"), calendarID: "work", calendarTitle: "Work", color: blue),
+            EventSnapshot(eventID: "6", title: "Budget sync", start: at("2026-12-30", "12:30"), end: at("2026-12-30", "13:30"), location: "Conference Room 2", calendarID: "work", calendarTitle: "Work", color: RGB(r: 0.65, g: 0.35, b: 0.85)),
             EventSnapshot(eventID: "7", title: "Cyber Security Audit – e-Services", start: at("2026-12-29", "11:00"), end: at("2026-12-29", "12:00"), notes: Tag.line, calendarID: "work", calendarTitle: "Work", color: blue),
             EventSnapshot(eventID: "8", title: "Weekly review", start: at("2027-01-04", "15:30"), end: at("2027-01-04", "16:30"), calendarID: "work", calendarTitle: "Work", color: blue),
         ]

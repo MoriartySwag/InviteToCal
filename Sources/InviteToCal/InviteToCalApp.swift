@@ -2,7 +2,8 @@ import SwiftUI
 import AppKit
 import InviteCore
 
-/// No windows, no Dock icon, no menu bar item: the app is the panel opened from Spotlight.
+/// No windows and no Dock icon. Ways in: ⌃⌥Space (reads the clipboard), Spotlight (the paste box), and the
+/// menu bar calendar.
 @main
 struct InviteToCalApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
@@ -15,7 +16,7 @@ struct InviteToCalApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// True when macOS started the app as a login item; then it waits quietly for Spotlight.
+    /// True when macOS started the app as a login item; then only the menu bar item appears.
     private var launchedAtLogin = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -34,7 +35,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         LoginItem.shared.configureOnFirstRun()
-        Task { await AppModel.shared.setUp() }
+        HotKey.shared.action = { QuickPanelController.shared.hotkey() }
+        HotKey.shared.register()
+        MenuBarController.shared.install()
+        Task {
+            await AppModel.shared.setUp()
+            MenuBarController.shared.refresh()
+        }
         if !launchedAtLogin {
             QuickPanelController.shared.showPasteBox()
         }

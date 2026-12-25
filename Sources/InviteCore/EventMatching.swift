@@ -17,15 +17,17 @@ public struct EventSnapshot: Sendable, Identifiable, Equatable, Hashable {
     /// sRGB 0...1
     public var color: RGB
     public var isRecurring: Bool
+    /// EKEvent.calendarItemIdentifier: what Calendar's ical://ekevent/ link accepts.
+    public var itemID: String
 
     public var isTagged: Bool { Tag.isTagged(notes) }
 
     public init(eventID: String, title: String, start: Date, end: Date, isAllDay: Bool = false, location: String = "",
                 notes: String = "", url: String = "", calendarID: String = "", calendarTitle: String = "",
-                color: RGB = RGB(r: 0.5, g: 0.5, b: 0.5), isRecurring: Bool = false) {
+                color: RGB = RGB(r: 0.5, g: 0.5, b: 0.5), isRecurring: Bool = false, itemID: String = "") {
         self.eventID = eventID; self.title = title; self.start = start; self.end = end; self.isAllDay = isAllDay
         self.location = location; self.notes = notes; self.url = url; self.calendarID = calendarID
-        self.calendarTitle = calendarTitle; self.color = color; self.isRecurring = isRecurring
+        self.calendarTitle = calendarTitle; self.color = color; self.isRecurring = isRecurring; self.itemID = itemID
     }
 }
 
