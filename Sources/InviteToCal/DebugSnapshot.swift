@@ -38,14 +38,16 @@ enum DebugSnapshot {
         model.allCalendars = model.calendars
         model.shownCalendarIDs = ["work", "home"]
         if let dir = env("INVITETOCAL_ICONS") {
-            for (name, soon) in [("icon-normal", false), ("icon-soon", true)] {
-                let img = MenuBarController.icon(day: 28, soon: soon)
-                let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 72, pixelsHigh: 64, bitsPerSample: 8,
+            for (name, soon, dark) in [("icon-normal", false, false), ("icon-soon-light", true, false), ("icon-soon-dark", true, true)] {
+                let img = MenuBarController.icon(date: Slot.date("2026-12-29", "09:00")!, soon: soon, dark: dark)
+                let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 120, pixelsHigh: 102, bitsPerSample: 8,
                                            samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
                 rep.size = img.size
                 NSGraphicsContext.saveGraphicsState()
                 NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+                (dark ? NSColor(white: 0.12, alpha: 1) : NSColor(white: 0.9, alpha: 1)).setFill()
+                NSRect(origin: .zero, size: img.size).fill()
                 img.draw(in: NSRect(origin: .zero, size: img.size))
                 NSGraphicsContext.restoreGraphicsState()
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir + "/\(name).png"))

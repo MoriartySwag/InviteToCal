@@ -35,6 +35,7 @@ final class MenuBarController: NSObject {
     private var watches: [AnyCancellable] = []
     private var shownDay = -1
     private var shownSoon: Bool?
+    private var shownDark: Bool?
 
     func install() {
         guard item == nil else { return }
@@ -72,10 +73,14 @@ final class MenuBarController: NSObject {
         let next = soonEvent()
         let day = Calendar.current.component(.day, from: state.now)
         let soon = next != nil
-        if day != shownDay || soon != shownSoon {
-            item?.button?.image = Self.icon(day: day, soon: soon)
+        let dark = item?.button?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        // Redraw only when something in the icon changes; the 15-second refresh also catches a switch
+        // between a light and a dark menu bar.
+        if day != shownDay || soon != shownSoon || (soon && dark != shownDark) {
+            item?.button?.image = Self.icon(date: state.now, soon: soon, dark: dark)
             shownDay = day
             shownSoon = soon
+            shownDark = dark
         }
         if let next {
             let mins = max(1, Int((next.start.timeIntervalSince(state.now) / 60).rounded(.up)))
@@ -107,37 +112,30 @@ final class MenuBarController: NSObject {
         CalendarPanelController.shared.toggle(below: item?.button)
     }
 
-    /// A calendar page with the day number. Normal: a template image, so macOS colours it for the menu bar.
-    /// Soon: filled orange with a white number.
-    static func icon(day: Int, soon: Bool) -> NSImage {
-        let img = NSImage(size: NSSize(width: 18, height: 16), flipped: false) { _ in
-            let color: NSColor = soon ? .systemOrange : .black
-            let body = NSRect(x: 1.65, y: 1.15, width: 14.7, height: 13.2)
-            let page = NSBezierPath(roundedRect: body, xRadius: 3, yRadius: 3)
-            if soon {
-                color.setFill()
-                page.fill()
-            } else {
-                color.setStroke()
-                page.lineWidth = 1.3
-                page.stroke()
-            }
-            // The binding strip along the top.
-            NSGraphicsContext.saveGraphicsState()
-            page.addClip()
-            (soon ? NSColor.white.withAlphaComponent(0.35) : color).setFill()
-            NSRect(x: body.minX, y: body.maxY - 3.6, width: body.width, height: 3.6).fill()
-            NSGraphicsContext.restoreGraphicsState()
-
-            let text = "\(day)" as NSString
-            let attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 8, weight: .bold),
-                .foregroundColor: soon ? NSColor.white : color,
+    /// The weekday ("TUE") above the day number, no frame. Normal: a template image, so macOS colours it
+    /// for the menu bar. Soon: the weekday is orange, so the image carries its own colours and the number is
+    /// drawn for the menu bar's appearance (`dark`).
+    static func icon(date: Date, soon: Bool, dark: Bool) -> NSImage {
+        let day = "\(Calendar.current.component(.day, from: date))" as NSString
+        let f = DateFormatter()
+        f.dateFormat = "EEE"
+        let weekday = f.string(from: date).uppercased() as NSString
+        let size = NSSize(width: 20, height: 17)
+        let img = NSImage(size: size, flipped: false) { _ in
+            let ink: NSColor = soon ? (dark ? .white : NSColor(white: 0.1, alpha: 1)) : .black
+            let top: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 5.6, weight: .bold),
+                .kern: 0.35,
+                .foregroundColor: soon ? NSColor.systemOrange : ink.withAlphaComponent(0.75),
             ]
-            let size = text.size(withAttributes: attrs)
-            let numberArea = NSRect(x: body.minX, y: body.minY, width: body.width, height: body.height - 3.6)
-            text.draw(at: NSPoint(x: numberArea.midX - size.width / 2, y: numberArea.midY - size.height / 2 + 0.3),
-                      withAttributes: attrs)
+            let num: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 10, weight: .semibold),
+                .foregroundColor: ink,
+            ]
+            let ws = weekday.size(withAttributes: top)
+            weekday.draw(at: NSPoint(x: (size.width - ws.width) / 2 + 0.2, y: size.height - ws.height + 0.6), withAttributes: top)
+            let ns = day.size(withAttributes: num)
+            day.draw(at: NSPoint(x: (size.width - ns.width) / 2, y: -1.2), withAttributes: num)
             return true
         }
         img.isTemplate = !soon

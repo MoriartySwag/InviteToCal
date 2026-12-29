@@ -1,6 +1,6 @@
 # InviteToCal
 
-A small macOS menu bar app. Copy a work meeting message from WhatsApp, press **⌃⌥Space**, check what it found, press **Return**. The meeting is in your calendar. The menu bar icon shows today's date, turns orange 15 minutes before a meeting, and opens a week strip with today's and tomorrow's events. A banner appears 5 minutes before each meeting, and at the start of an online one with a Join button.
+A small macOS menu bar app. Copy a work meeting message from WhatsApp, press **⌃⌥Space**, check what it found, press **Return**. The meeting is in your calendar. The menu bar icon shows the weekday and date, its weekday turns orange 15 minutes before a meeting, and opens a week strip with today's and tomorrow's events. A banner appears 5 minutes before each meeting, and at the start of an online one with a Join button.
 
 It also handles messages that move or cancel a meeting: it finds the event you already have, shows the old and new time, and updates or deletes it when you say so.
 
@@ -97,5 +97,5 @@ Events the app added stay in your calendar. To find them, search Calendar for "A
 - Opening the app at login shows only the menu bar icon (it checks the launch event); every other launch shows the paste box.
 - ⌃⌥Space uses Carbon's `RegisterEventHotKey`, which needs no Accessibility permission. If another app (for example a shortcut manager) already owns ⌃⌥Space, the ⋯ menu says so.
 - Meeting alerts are the app's own banners, not macOS notifications, so they look like the app. They do not follow Focus or Do Not Disturb and are not kept in Notification Center: reading the Focus state needs a signed entitlement or Full Disk Access. Turn them off in ⋯ › Meeting Alerts.
-- The menu bar icon checks every 15 seconds, so it turns orange up to 15 seconds after the 15-minute mark.
+- The menu bar icon checks every 15 seconds, so the weekday turns orange up to 15 seconds after the 15-minute mark.
 - Clicking an event opens it with Calendar's `ical://ekevent/` link. That link is not documented by Apple; if Calendar ignores it, Calendar opens without the event.

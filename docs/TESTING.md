@@ -128,7 +128,7 @@ INVITETOCAL_SNAPSHOT=/dev/null INVITETOCAL_ALERT=timeline .build/debug/InviteToC
 
 The timeline should show: `soon:Vendor demo` only at 13:55:05 (gone 20 s later, no start alert at 14:00 because it has no link); `soon:Weekly review` at 14:50; at 14:55 its `start` alert plus `soon:Review of Privacy Rules`; both `start` alerts at 15:00–15:04; the 14:55 one gone at 15:05:30 and the 15:00 one at 15:10:30; and a deleted meeting's banner removed.
 
-Check: past events faded, "now" on the 2 PM event, the 3 PM event tinted with "in 12 min" and Join, the all-day line, the list scrolling at the bottom, and `/tmp/icon-normal.png` / `/tmp/icon-soon.png`.
+Check: past events faded, "now" on the 2 PM event, the 3 PM event tinted with "in 12 min" and Join, the all-day line, the list scrolling at the bottom, and `/tmp/icon-normal.png`, `/tmp/icon-soon-light.png` and `/tmp/icon-soon-dark.png` (the icons on a light or dark menu bar colour).
 
 These read the sample with the real model against made-up events (in `DebugSnapshot.swift`), render the panel to a PNG and quit. They need no calendar access and don't touch the clipboard. The panel appears briefly.
 
@@ -145,7 +145,7 @@ The EventKit calls (add, update, delete, undo, search) are not run automatically
 7. ⌘Q, then open the app from Spotlight: the paste box opens. Log out and in: nothing appears until you open it from Spotlight.
 8. ⋯ > Launch at Login toggles. Check System Settings > General > Login Items. ⋯ > Add New Meetings To changes the calendar.
 9. Copy sample 13 and press ⌃⌥Space in another app: the box reads it at once. Press ⌃⌥Space again: the box closes. Again: the meeting comes back (not read twice). Copy sample 01, ⌃⌥Space: sample 01 replaces it.
-10. Menu bar: the icon shows today's date. Add a test event starting in 16 minutes; within about a minute and 15 seconds the icon turns orange, and the tooltip names the event. When it starts, the icon goes back to normal.
+10. Menu bar: the icon shows today's date. Add a test event starting in 16 minutes; within about a minute and 15 seconds the weekday in the icon turns orange, and the tooltip names the event. When it starts, the icon goes back to normal.
 12. Alerts: ⋯ › Meeting Alerts › Show Sample Alerts shows both banners at the top right; typing elsewhere is not interrupted; Join opens the browser; ✕ dismisses. Add a Work event starting in 6 minutes with a Meet link in its location: at 5 minutes "IN 5 MIN" with a sound, gone after 20 s; at the start "STARTING NOW" with Join, staying until joined, dismissed or 10 minutes in. Move it 10 minutes later: it alerts again. Turn ⋯ › Meeting Alerts › On off: nothing shows.
 11. Click the icon: the week strip and Today/Tomorrow. ← → change the day, T returns. Click an event: Calendar opens on it (a repeating one too). Join opens the meeting link. ⋯ › Calendars in Menu Bar: unticking Work empties the list.
 

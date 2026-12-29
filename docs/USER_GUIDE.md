@@ -86,7 +86,7 @@ Type part of a title, place or note to find any event from 30 days back to 180 d
 
 ## The menu bar calendar
 
-The icon shows today's date. From **15 minutes before** an event in the calendars it shows until the event starts, it is **orange**; hover over it to see which event and how soon.
+The icon shows the weekday above today's date ("TUE / 29"). From **15 minutes before** an event in the calendars it shows until the event starts, the weekday turns **orange**; hover over it to see which event and how soon.
 
 Click it for the calendar:
 

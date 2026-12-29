@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.3 (2026-12-29)
+
+- New menu bar icon: the weekday above the date ("TUE / 29"), no frame. Before a meeting, the weekday turns orange.
+
 ## 3.2 (2026-12-29)
 
 - Meeting alerts, in the app's own style: a banner 5 minutes before every meeting in the menu bar calendars, and at the start of a meeting with a Meet, Zoom, Teams or Webex link, with Join. Soft sound; banners stack; they never take the keyboard.
