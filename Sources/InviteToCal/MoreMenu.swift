@@ -35,6 +35,10 @@ struct MoreMenu: View {
                 }
             }
             .disabled(model.allCalendars.isEmpty)
+            Menu("Meeting Alerts") {
+                Toggle("On", isOn: $model.alertsOn)
+                Button("Show Sample Alerts") { AlertCenter.shared.showSamples() }
+            }
             Toggle("Launch at Login", isOn: Binding(get: { login.isOn }, set: { login.set($0) }))
             if !HotKey.shared.isRegistered {
                 Text("\(HotKey.display) is used by another app")

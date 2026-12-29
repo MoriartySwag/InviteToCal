@@ -99,6 +99,21 @@ Keys in the calendar: **← →** previous and next day, **↑ ↓** previous an
 
 **Which calendars:** ⋯ › **Calendars in Menu Bar**. The first time, it shows your iCloud calendar named "Work" (or any calendar with "Work" in its name, or all of them if there is none). The choice also decides when the icon turns orange. It does not affect where new meetings go; that is **Add New Meetings To**.
 
+## Meeting alerts
+
+For meetings in the **Calendars in Menu Bar**, a banner appears at the top right of the screen:
+
+| When | Banner | Goes away |
+|---|---|---|
+| 5 minutes before every meeting | "IN 5 MIN", title, time, place, with **Join** if it has a video link | After 20 seconds (it waits while the pointer is on it), or when the meeting starts |
+| At the start of a meeting with a Google Meet, Zoom, Teams or Webex link | "STARTING NOW" with **Join** and **Open in Calendar** | When you join or dismiss it, or 10 minutes into the meeting |
+
+A soft sound plays with each new banner. Banners stack when meetings overlap. They never take the keyboard while you type; click a banner first, then **Return** joins and **Esc** dismisses. ✕ dismisses with the mouse.
+
+Each alert comes once. If a meeting is moved, it alerts again at its new time; if it is deleted, its banner goes. If the Mac was asleep, the alert appears on waking if the meeting is still within its window.
+
+Banners show even in Focus or Do Not Disturb (the app cannot read the Focus state). Turn them off in ⋯ › **Meeting Alerts** › **On**. **Show Sample Alerts** shows both kinds with a made-up meeting.
+
 ## The ⋯ menu
 
 At the top right of the box, and at the bottom right of the menu bar calendar:
@@ -110,7 +125,8 @@ At the top right of the box, and at the bottom right of the menu bar calendar:
 | Find Event… | Search your calendar |
 | Undo: … | Undoes the last change (only when there is one) |
 | Add New Meetings To | Which calendar new meetings go into; remembered |
-| Calendars in Menu Bar | Which calendars the menu bar calendar shows; remembered |
+| Calendars in Menu Bar | Which calendars the menu bar calendar shows, and which meetings alert; remembered |
+| Meeting Alerts | **On** or off; **Show Sample Alerts** |
 | Launch at Login | On or off |
 | Quit InviteToCal | Quits; the hotkey and menu bar icon stop. Spotlight starts it again |
 

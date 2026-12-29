@@ -14,6 +14,8 @@ import InviteCore
 ///   INVITETOCAL_REOPEN=1                 close and reopen the panel after reading
 ///   INVITETOCAL_CALENDAR=1               the menu bar calendar, "now" = Mon 28 Dec 2026 2:48 PM
 ///   INVITETOCAL_ICONS=/dir               also write the menu bar icons (normal, soon) as PNGs
+///   INVITETOCAL_ALERT=1                  the meeting alerts: "now" = Mon 28 Dec 2026 2:56 PM, so the 3 PM
+///                                        meeting (Meet link) is in 4 min and the 2:55 one is starting
 ///   INVITETOCAL_APPEARANCE=light|dark
 enum DebugSnapshot {
     static var output: String? { env("INVITETOCAL_SNAPSHOT") }
@@ -48,6 +50,47 @@ enum DebugSnapshot {
                 NSGraphicsContext.restoreGraphicsState()
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir + "/\(name).png"))
             }
+        }
+        if env("INVITETOCAL_ALERT") != nil {
+            model.fakeEvents?.append(EventSnapshot(eventID: "12", title: "Weekly review with Northwind", start: Slot.date("2026-12-28", "14:55")!,
+                                                   end: Slot.date("2026-12-28", "15:25")!, location: "https://zoom.us/j/84522319087",
+                                                   calendarID: "work", calendarTitle: "Work", color: RGB(r: 0.2, g: 0.7, b: 0.35)))
+            let center = AlertCenter.shared
+            if env("INVITETOCAL_ALERT") == "timeline" {
+                // Steps a fake clock through the afternoon and prints the banners at each step.
+                let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
+                for t in ["13:54:00", "13:55:05", "13:55:30", "13:59:00", "14:00:00", "14:30:00", "14:50:00",
+                          "14:54:59", "14:55:00", "14:56:00", "14:58:00", "15:00:00", "15:04:00", "15:05:30", "15:10:30"] {
+                    let p = t.split(separator: ":").map { Int($0)! }
+                    center.frozenNow = Calendar.current.date(bySettingHour: p[0], minute: p[1], second: p[2], of: Slot.date("2026-12-28", "00:00")!)
+                    center.check()
+                    let list = center.alerts.map { "\($0.kind.rawValue):\($0.event.title)" }.joined(separator: " + ")
+                    print(t, list.isEmpty ? "-" : list)
+                }
+                model.fakeEvents?.append(EventSnapshot(eventID: "13", title: "Late call", start: Slot.date("2026-12-28", "15:30")!,
+                                                       end: Slot.date("2026-12-28", "16:00")!, location: "https://meet.google.com/x",
+                                                       calendarID: "work", calendarTitle: "Work"))
+                model.calendarVersion += 1
+                center.frozenNow = Slot.date("2026-12-28", "15:31")
+                center.check()
+                print("15:31 before deleting:", center.alerts.map(\.event.title))
+                if let i = model.fakeEvents?.firstIndex(where: { $0.eventID == "13" }) { model.fakeEvents?.remove(at: i) }
+                model.calendarVersion += 1
+                center.check()
+                print("after deleting it:", center.alerts.map(\.event.title))
+                model.alertsOn = false
+                center.check()
+                print("alerts off:", center.alerts.count)
+                exit(0)
+            }
+            center.frozenNow = Slot.date("2026-12-28", "14:56")
+            center.check()
+            try? await Task.sleep(for: .seconds(1))
+            guard let view = AlertPanelController.shared.window?.contentView,
+                  let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(3) }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
+            exit(0)
         }
         if env("INVITETOCAL_CALENDAR") != nil {
             let state = MenuBarController.shared.state

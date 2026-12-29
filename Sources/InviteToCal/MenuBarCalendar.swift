@@ -500,17 +500,19 @@ private struct EventRow: View {
         return l
     }
 
-    /// A video-call link from the event's URL, venue or notes.
-    private var joinLink: URL? {
-        let hosts = ["meet.google.com", "zoom.us", "teams.microsoft.com", "teams.live.com", "webex.com", "gotomeeting.com", "whereby.com"]
-        let candidates = [event.url] + MessageText.links(in: event.location) + MessageText.links(in: event.notes)
-        for c in candidates where !c.isEmpty {
-            if let u = URL(string: c), let h = u.host?.lowercased(), hosts.contains(where: { h == $0 || h.hasSuffix("." + $0) }) {
-                return u
-            }
+    private var joinLink: URL? { InviteToCal.joinLink(for: event) }
+}
+
+/// A video-call link from the event's URL, venue or notes: Meet, Zoom, Teams, Webex, GoToMeeting, Whereby.
+func joinLink(for event: EventSnapshot) -> URL? {
+    let hosts = ["meet.google.com", "zoom.us", "teams.microsoft.com", "teams.live.com", "webex.com", "gotomeeting.com", "whereby.com"]
+    let candidates = [event.url] + MessageText.links(in: event.location) + MessageText.links(in: event.notes)
+    for c in candidates where !c.isEmpty {
+        if let u = URL(string: c), let h = u.host?.lowercased(), hosts.contains(where: { h == $0 || h.hasSuffix("." + $0) }) {
+            return u
         }
-        return nil
     }
+    return nil
 }
 
 /// Opens the event in Calendar. Calendar accepts its calendarItemIdentifier in an ical://ekevent/ link;

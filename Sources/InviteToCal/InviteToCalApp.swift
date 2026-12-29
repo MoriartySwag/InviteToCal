@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             await AppModel.shared.setUp()
             MenuBarController.shared.refresh()
+            AlertCenter.shared.start()
         }
         #if DEBUG
         if ProcessInfo.processInfo.environment["INVITETOCAL_CLICKTEST"] != nil {

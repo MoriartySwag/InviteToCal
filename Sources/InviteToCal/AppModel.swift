@@ -25,6 +25,10 @@ final class AppModel: ObservableObject {
     /// All event calendars, for choosing what the menu bar calendar shows.
     @Published var allCalendars: [CalendarInfo] = []
     /// Calendars the menu bar calendar shows. Saved; the first time, the iCloud calendar named "Work".
+    /// Meeting alerts: 5 minutes before, and at the start of an online meeting. On unless turned off.
+    @Published var alertsOn = UserDefaults.standard.object(forKey: "alertsOn") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(alertsOn, forKey: "alertsOn") }
+    }
     @Published var shownCalendarIDs: Set<String> = [] {
         didSet { UserDefaults.standard.set(Array(shownCalendarIDs), forKey: "shownCalendarIDs") }
     }

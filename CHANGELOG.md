@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2 (2026-12-29)
+
+- Meeting alerts, in the app's own style: a banner 5 minutes before every meeting in the menu bar calendars, and at the start of a meeting with a Meet, Zoom, Teams or Webex link, with Join. Soft sound; banners stack; they never take the keyboard.
+- ⋯ › Meeting Alerts: On/off and Show Sample Alerts.
+
 ## 3.1 (2026-12-25)
 
 - Fixed: clicking the menu bar icon showed nothing. The calendar panel now opens without activating the app and closes on Esc or a click elsewhere.
